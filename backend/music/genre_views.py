@@ -23,7 +23,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from music.models import Genre
+from music.genre_services import get_enabled_genres_for_game
 
 
 @method_decorator(csrf_protect, name="dispatch")
@@ -89,11 +89,7 @@ class SelectRandomGenreView(APIView):
                     status=status.HTTP_403_FORBIDDEN,
                 )
 
-            genres = list(
-                Genre.objects.filter(
-                    is_enabled=True,
-                ).order_by("name")
-            )
+            genres = get_enabled_genres_for_game(locked_game)
 
             if not genres:
                 return Response(

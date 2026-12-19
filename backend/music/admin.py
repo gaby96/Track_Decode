@@ -7,13 +7,14 @@ from .models import Genre, Track
 class GenreAdmin(admin.ModelAdmin):
     list_display = (
         "name",
+        "owner",
         "spotify_playlist_id",
         "is_enabled",
         "exclude_explicit",
         "created_at",
     )
-    list_filter = ("is_enabled", "exclude_explicit")
-    search_fields = ("name", "spotify_playlist_id")
+    list_filter = ("is_enabled", "exclude_explicit", "owner")
+    search_fields = ("name", "spotify_playlist_id", "owner__username")
     readonly_fields = ("id", "created_at")
 
 

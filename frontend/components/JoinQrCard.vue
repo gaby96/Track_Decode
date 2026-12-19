@@ -1,5 +1,5 @@
 <template>
-  <article class="rounded-[1.75rem] border border-slate-200/80 bg-white/90 p-5 shadow-pulse">
+  <article class="motion-card rounded-[1.75rem] border border-slate-200/80 bg-white/90 p-5 shadow-pulse">
     <div class="flex flex-wrap items-start justify-between gap-4">
       <div>
         <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Game Room</p>
@@ -318,6 +318,69 @@
           Open Results Screen
         </NuxtLink>
 
+        <section
+          v-if="canDeleteGame"
+          class="rounded-[1.25rem] border border-rose-200 bg-rose-50/70 p-4"
+          :aria-labelledby="`delete-game-heading-${game.id}`"
+        >
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p :id="`delete-game-heading-${game.id}`" class="text-xs font-bold uppercase tracking-[0.18em] text-rose-700">
+                Danger Zone
+              </p>
+              <p class="mt-1 text-sm text-rose-900">
+                Permanently remove this game and all of its player and score data.
+              </p>
+            </div>
+            <button
+              v-if="!showDeleteConfirmation"
+              class="min-h-11 shrink-0 rounded-2xl border border-rose-300 bg-white px-4 py-3 text-sm font-bold uppercase tracking-[0.18em] text-rose-700 hover:border-rose-400 hover:bg-rose-100 focus:outline-none focus:ring-4 focus:ring-rose-200"
+              type="button"
+              @click="openDeleteConfirmation"
+            >
+              Delete Game
+            </button>
+          </div>
+
+          <div v-if="showDeleteConfirmation" class="mt-4 rounded-2xl border border-rose-200 bg-white p-4">
+            <label class="block space-y-2" :for="`delete-confirmation-${game.id}`">
+              <span class="text-sm font-medium text-slate-800">
+                Type <strong>{{ game.name }}</strong> to confirm
+              </span>
+              <input
+                :id="`delete-confirmation-${game.id}`"
+                v-model="deleteConfirmation"
+                :disabled="deletingGame"
+                autocomplete="off"
+                class="min-h-11 w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-base text-ink outline-none placeholder:text-slate-400 focus:border-rose-500 focus:ring-4 focus:ring-rose-100 disabled:cursor-not-allowed disabled:bg-slate-100"
+                :placeholder="game.name"
+                type="text"
+              >
+            </label>
+            <p class="mt-2 text-xs leading-5 text-slate-600">
+              This cannot be undone. Players, teams, votes, turns, scores, and game-specific genres will be deleted.
+            </p>
+            <div class="mt-4 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <button
+                :disabled="deletingGame"
+                class="min-h-11 rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-700 hover:border-slate-400 focus:outline-none focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
+                type="button"
+                @click="cancelDeleteConfirmation"
+              >
+                Cancel
+              </button>
+              <button
+                :disabled="deletingGame || !deleteConfirmationMatches"
+                class="min-h-11 rounded-2xl bg-rose-700 px-4 py-3 text-sm font-bold uppercase tracking-[0.18em] text-white hover:bg-rose-800 focus:outline-none focus:ring-4 focus:ring-rose-200 disabled:cursor-not-allowed disabled:bg-rose-300"
+                type="button"
+                @click="deleteGame"
+              >
+                {{ deletingGame ? "Deleting..." : "Permanently Delete" }}
+              </button>
+            </div>
+          </div>
+        </section>
+
         <div
           v-if="copyMessage"
           class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
@@ -352,6 +415,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   refreshRequested: [];
+  gameDeleted: [gameId: string, gameName: string];
 }>();
 
 const config = useRuntimeConfig();
@@ -378,6 +442,9 @@ const finishingGame = ref(false);
 const restartingGame = ref(false);
 const savingRoundsPerTeam = ref(false);
 const replayingAnswerPhase = ref(false);
+const showDeleteConfirmation = ref(false);
+const deleteConfirmation = ref("");
+const deletingGame = ref(false);
 let latestStateRequestId = 0;
 let statePollIntervalId: ReturnType<typeof window.setInterval> | null = null;
 const roundsPerTeamInput = ref(props.game.rounds_per_team);
@@ -469,6 +536,20 @@ const canRestartGame = computed(() => (
   effectiveGameStatus.value !== "LOBBY_OPEN"
   && currentTurn.value?.status !== "PLAYING"
 ));
+const canDeleteGame = computed(() => (
+  [
+    "LOBBY_OPEN",
+    "LOBBY_CLOSED",
+    "TEAMS_ASSIGNED",
+    "VOTING_OPEN",
+    "VOTING_CLOSED",
+    "READY",
+    "FINISHED",
+  ].includes(effectiveGameStatus.value)
+));
+const deleteConfirmationMatches = computed(
+  () => deleteConfirmation.value === props.game.name,
+);
 const showAnswerPhasePanel = computed(() => (
   currentTurn.value?.status === "AWAITING_ANSWER"
   || (
@@ -1168,6 +1249,51 @@ async function restartGame() {
     );
   } finally {
     restartingGame.value = false;
+  }
+}
+
+function openDeleteConfirmation() {
+  actionError.value = "";
+  deleteConfirmation.value = "";
+  showDeleteConfirmation.value = true;
+}
+
+function cancelDeleteConfirmation() {
+  if (deletingGame.value) {
+    return;
+  }
+
+  deleteConfirmation.value = "";
+  showDeleteConfirmation.value = false;
+}
+
+async function deleteGame() {
+  if (!canDeleteGame.value || !deleteConfirmationMatches.value) {
+    return;
+  }
+
+  actionError.value = "";
+  actionMessage.value = "";
+  deletingGame.value = true;
+
+  try {
+    await apiFetch(`/games/${props.game.id}/`, {
+      method: "DELETE",
+      headers: {
+        "X-CSRFToken": await getCsrfToken(),
+      },
+    });
+
+    emit("gameDeleted", props.game.id, props.game.name);
+  } catch (error) {
+    actionError.value = getErrorMessage(
+      error,
+      "The game could not be deleted. Refresh the room and try again.",
+    );
+    await loadGameState();
+    emit("refreshRequested");
+  } finally {
+    deletingGame.value = false;
   }
 }
 

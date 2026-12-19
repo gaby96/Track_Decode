@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from gameplay.models import GameTurn, ScoreEvent
 from lobby.models import Player, Team
+from music.genre_services import get_single_enabled_game_genre
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
@@ -25,6 +26,19 @@ from .serializers import (
 )
 
 
+DELETABLE_GAME_STATUSES = frozenset(
+    {
+        Game.Status.LOBBY_OPEN,
+        Game.Status.LOBBY_CLOSED,
+        Game.Status.TEAMS_ASSIGNED,
+        Game.Status.VOTING_OPEN,
+        Game.Status.VOTING_CLOSED,
+        Game.Status.READY,
+        Game.Status.FINISHED,
+    }
+)
+
+
 class GameListCreateView(generics.ListCreateAPIView):
     queryset = Game.objects.all()
     serializer_class = GameSerializer
@@ -37,11 +51,42 @@ class GameListCreateView(generics.ListCreateAPIView):
             .filter(
                 host=self.request.user,
             )
+            .prefetch_related("genres")
             .order_by("-created_at")
         )
 
     def perform_create(self, serializer):
         serializer.save(host=self.request.user)
+
+
+class GameDeleteView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def delete(self, request, game_id):
+        with transaction.atomic():
+            game = get_object_or_404(
+                Game.objects.select_for_update(),
+                pk=game_id,
+                host=request.user,
+            )
+
+            if game.status not in DELETABLE_GAME_STATUSES:
+                return Response(
+                    {
+                        "detail": (
+                            "Live or paused games cannot be deleted. "
+                            "Finish the game before deleting it."
+                        )
+                    },
+                    status=status.HTTP_409_CONFLICT,
+                )
+
+            # Turns protect referenced genres and tracks. Removing turns first
+            # leaves reusable host genres and shared Spotify tracks untouched.
+            GameTurn.objects.filter(game=game).delete()
+            game.delete()
+
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class PublicGameDetailView(generics.RetrieveAPIView):
@@ -249,6 +294,7 @@ class StartGameView(APIView):
 
             random.SystemRandom().shuffle(teams)
             started_at = timezone.now()
+            default_genre = get_single_enabled_game_genre(game)
 
             turns = [
                 GameTurn(
@@ -257,10 +303,15 @@ class StartGameView(APIView):
                     round_number=1,
                     turn_position=index,
                     status=(
-                        GameTurn.Status.ACTIVE
+                        (
+                            GameTurn.Status.GENRE_SELECTED
+                            if default_genre is not None
+                            else GameTurn.Status.ACTIVE
+                        )
                         if index == 1
                         else GameTurn.Status.WAITING
                     ),
+                    genre=default_genre if index == 1 else None,
                     started_at=started_at if index == 1 else None,
                 )
                 for index, team in enumerate(teams, start=1)
@@ -281,9 +332,10 @@ class StartGameView(APIView):
             active_turn = (
                 GameTurn.objects.filter(
                     game=game,
-                    status=GameTurn.Status.ACTIVE,
+                    round_number=1,
+                    turn_position=1,
                 )
-                .select_related("team")
+                .select_related("team", "genre")
                 .order_by("round_number", "turn_position")
                 .first()
             )
@@ -310,6 +362,15 @@ class StartGameView(APIView):
                         "name": active_turn.team.name,
                         "color": active_turn.team.color,
                     },
+                    "genre": (
+                        {
+                            "id": str(active_turn.genre.pk),
+                            "name": active_turn.genre.name,
+                            "color": active_turn.genre.color,
+                        }
+                        if active_turn.genre is not None
+                        else None
+                    ),
                 },
             }
 
@@ -416,6 +477,7 @@ class StartNextRoundView(APIView):
             random.SystemRandom().shuffle(teams)
 
             started_at = timezone.now()
+            default_genre = get_single_enabled_game_genre(game)
 
             new_turns = [
                 GameTurn(
@@ -424,10 +486,15 @@ class StartNextRoundView(APIView):
                     round_number=next_round,
                     turn_position=index,
                     status=(
-                        GameTurn.Status.ACTIVE
+                        (
+                            GameTurn.Status.GENRE_SELECTED
+                            if default_genre is not None
+                            else GameTurn.Status.ACTIVE
+                        )
                         if index == 1
                         else GameTurn.Status.WAITING
                     ),
+                    genre=default_genre if index == 1 else None,
                     started_at=(started_at if index == 1 else None),
                 )
                 for index, team in enumerate(
@@ -448,10 +515,11 @@ class StartNextRoundView(APIView):
 
             active_turn = GameTurn.objects.select_related(
                 "team",
+                "genre",
             ).get(
                 game=game,
                 round_number=next_round,
-                status=GameTurn.Status.ACTIVE,
+                turn_position=1,
             )
 
             created_turns = list(
@@ -483,6 +551,15 @@ class StartNextRoundView(APIView):
                         "name": active_turn.team.name,
                         "color": active_turn.team.color,
                     },
+                    "genre": (
+                        {
+                            "id": str(active_turn.genre.pk),
+                            "name": active_turn.genre.name,
+                            "color": active_turn.genre.color,
+                        }
+                        if active_turn.genre is not None
+                        else None
+                    ),
                 },
             }
 
@@ -834,6 +911,31 @@ class GameStateView(APIView):
             .order_by("-turn_position")
             .first()
         )
+
+        # Normalize turns that were activated before automatic single-genre
+        # assignment was introduced. The conditional update is idempotent and
+        # also covers legacy games that use the global genre fallback.
+        if (
+            current_turn is not None
+            and current_turn.status == GameTurn.Status.ACTIVE
+            and current_turn.genre_id is None
+        ):
+            default_genre = get_single_enabled_game_genre(game)
+
+            if default_genre is not None:
+                updated_count = GameTurn.objects.filter(
+                    pk=current_turn.pk,
+                    status=GameTurn.Status.ACTIVE,
+                    genre__isnull=True,
+                ).update(
+                    status=GameTurn.Status.GENRE_SELECTED,
+                    genre=default_genre,
+                )
+
+                if updated_count:
+                    current_turn.status = GameTurn.Status.GENRE_SELECTED
+                    current_turn.genre = default_genre
+                    current_turn.genre_id = default_genre.pk
 
         current_turn_data: dict[str, object] | None = None
 

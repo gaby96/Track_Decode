@@ -11,7 +11,12 @@ from channels.routing import URLRouter
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.sessions.backends.db import SessionStore
-from django.test import Client, RequestFactory, TransactionTestCase, override_settings
+from django.test import (
+    Client,
+    RequestFactory,
+    TransactionTestCase,
+    override_settings,
+)
 from django.urls import reverse
 from django.utils import timezone
 
@@ -154,6 +159,7 @@ class GameRealtimeTests(TransactionTestCase):
     ) -> None:
         async def run_test() -> None:
             genre = await sync_to_async(Genre.objects.create)(
+                owner=self.host,
                 name="Synthwave",
                 color="#00D1B2",
                 spotify_playlist_id="playlist-ws-1",
@@ -358,6 +364,7 @@ class GameRealtimeTests(TransactionTestCase):
         )
         self.turn.status = GameTurn.Status.TRACK_READY
         genre = Genre.objects.create(
+            owner=self.host,
             name="Rock",
             color="#222222",
             spotify_playlist_id="playlist-rock",
@@ -410,6 +417,7 @@ class GameRealtimeTests(TransactionTestCase):
 
     def test_game_state_hides_genre_while_turn_is_active(self) -> None:
         genre = Genre.objects.create(
+            owner=self.host,
             name="Rock",
             color="#222222",
             spotify_playlist_id="playlist-rock-active",
@@ -769,12 +777,14 @@ class GameRealtimeTests(TransactionTestCase):
         self.team.save(update_fields=["leader"])
         self.turn.status = GameTurn.Status.ACTIVE
         self.turn.save(update_fields=["status"])
-        Genre.objects.create(
+        genre = Genre.objects.create(
+            owner=self.host,
             name="Pop",
             color="#FF3366",
             spotify_playlist_id="csrf-playlist",
             exclude_explicit=True,
         )
+        self.game.genres.add(genre)
         csrf_client = Client(enforce_csrf_checks=True)
         self.bind_player_session(leader, csrf_client)
         genre_url = reverse(
@@ -803,6 +813,7 @@ class GameRealtimeTests(TransactionTestCase):
         self.client.force_login(self.host)
 
         genre = Genre.objects.create(
+            owner=self.host,
             name="Rock",
             color="#111111",
             spotify_playlist_id="playlist-rock-1",
@@ -1288,11 +1299,20 @@ class GameRealtimeTests(TransactionTestCase):
         )
 
         genre = Genre.objects.create(
+            owner=self.host,
             name="Pop",
             color="#FF3366",
             spotify_playlist_id="playlist-123",
             exclude_explicit=True,
         )
+        second_genre = Genre.objects.create(
+            owner=self.host,
+            name="Rock",
+            color="#2563EB",
+            spotify_playlist_id="playlist-456",
+            exclude_explicit=True,
+        )
+        flow_game.genres.add(genre, second_genre)
 
         join_url = reverse(
             "games:player-join",
@@ -1491,7 +1511,7 @@ class GameRealtimeTests(TransactionTestCase):
         self.assertEqual(active_turn.team.leader_id, leader.pk)
 
         with patch(
-            "games.views.secrets.SystemRandom.choice",
+            "music.genre_views.random.SystemRandom.choice",
             side_effect=lambda sequence: sequence[0],
         ):
             select_genre = leader_client.post(
@@ -1955,6 +1975,7 @@ class GameRealtimeTests(TransactionTestCase):
         session.save()
 
         genre = Genre.objects.create(
+            owner=self.host,
             name="Offset Rock",
             color="#222222",
             spotify_playlist_id="playlist-offset-rock",
@@ -2022,6 +2043,7 @@ class GameRealtimeTests(TransactionTestCase):
         session.save()
 
         genre = Genre.objects.create(
+            owner=self.host,
             name="Zero Offset Rock",
             color="#111111",
             spotify_playlist_id="playlist-zero-offset",
@@ -2084,6 +2106,7 @@ class GameRealtimeTests(TransactionTestCase):
         session.save()
 
         genre = Genre.objects.create(
+            owner=self.host,
             name="Updated Offset Rock",
             color="#333333",
             spotify_playlist_id="playlist-updated-offset",
@@ -2158,6 +2181,7 @@ class GameRealtimeTests(TransactionTestCase):
         )
 
         genre = Genre.objects.create(
+            owner=self.host,
             name="Rock",
             color="#222222",
             spotify_playlist_id="playlist-rock",
@@ -2242,6 +2266,7 @@ class GameRealtimeTests(TransactionTestCase):
         session.save()
 
         genre = Genre.objects.create(
+            owner=self.host,
             name="Replay Rock",
             color="#111111",
             spotify_playlist_id="playlist-replay",
@@ -2316,6 +2341,7 @@ class GameRealtimeTests(TransactionTestCase):
         session.save()
 
         genre = Genre.objects.create(
+            owner=self.host,
             name="Replay Offset Rock",
             color="#444444",
             spotify_playlist_id="playlist-replay-offset",

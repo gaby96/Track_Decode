@@ -1,8 +1,9 @@
 <template>
   <span
-    class="inline-flex items-center rounded-full px-3 py-1 text-xs font-bold uppercase tracking-[0.18em]"
+    class="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-[0.18em]"
     :class="tone"
   >
+    <span v-if="isLive" class="status-live-dot" aria-hidden="true" />
     {{ label }}
   </span>
 </template>
@@ -13,6 +14,12 @@ const props = defineProps<{
 }>();
 
 const label = computed(() => props.status.replaceAll("_", " "));
+const isLive = computed(() => [
+  "VOTING_OPEN",
+  "IN_PROGRESS",
+  "PLAYING",
+  "ACTIVE",
+].includes(props.status));
 
 const tone = computed(() => {
   const tones: Record<string, string> = {

@@ -1,11 +1,17 @@
 import uuid
 
+from django.conf import settings
 from django.db import models
 
 
 class Genre(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    name = models.CharField(max_length=50, unique=True)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="genres",
+    )
+    name = models.CharField(max_length=50)
     color = models.CharField(max_length=20, default="#6366F1")
     spotify_playlist_id = models.CharField(max_length=100, blank=True)
     is_enabled = models.BooleanField(default=True)
@@ -15,6 +21,12 @@ class Genre(models.Model):
     class Meta:
         db_table = "games_genre"
         ordering = ("name",)
+        constraints = (
+            models.UniqueConstraint(
+                fields=("owner", "name"),
+                name="unique_genre_name_per_owner",
+            ),
+        )
 
     def __str__(self):
         return self.name

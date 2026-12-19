@@ -45,6 +45,11 @@ class Game(models.Model):
         on_delete=models.PROTECT,
         related_name="hosted_games",
     )
+    genres = models.ManyToManyField(
+        "music.Genre",
+        related_name="games",
+        blank=True,
+    )
     name = models.CharField(max_length=100, default="Track Decode")
     number_of_teams = models.PositiveSmallIntegerField(
         validators=[MinValueValidator(2)],

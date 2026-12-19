@@ -21,25 +21,6 @@
           <p class="font-display text-xl text-ink">Track Decode</p>
         </div>
       </NuxtLink>
-
-      <div class="hidden items-center gap-3 md:flex">
-        <a
-          :href="`${config.public.backendOrigin}/admin/`"
-          class="rounded-full border border-slate-300/80 bg-white/80 px-4 py-2 text-sm font-medium text-slate-700 hover:border-slate-400 hover:bg-white"
-          rel="noreferrer"
-          target="_blank"
-        >
-          Admin
-        </a>
-        <!-- <a
-          :href="`${config.public.backendOrigin}/api-auth/login/`"
-          class="rounded-full bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-          rel="noreferrer"
-          target="_blank"
-        >
-          Backend Login
-        </a> -->
-      </div>
     </header>
 
     <main class="relative z-10 mx-auto w-full max-w-7xl px-6 pb-16 md:px-10">

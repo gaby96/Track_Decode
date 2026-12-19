@@ -1,11 +1,6 @@
 <template>
   <div class="space-y-8">
     <section class="results-hero overflow-hidden rounded-[2rem] border border-white/70 p-5 shadow-pulse sm:p-7 md:rounded-[2.5rem] md:p-12">
-      <div class="pointer-events-none absolute inset-0">
-        <div class="results-beam results-beam-left" />
-        <div class="results-beam results-beam-right" />
-      </div>
-
       <div class="relative z-10 flex flex-wrap items-start justify-between gap-6">
         <div>
           <p class="text-sm font-medium uppercase tracking-[0.22em] text-amber-200/90">
@@ -21,14 +16,14 @@
         </div>
 
         <div class="w-full space-y-3 sm:w-auto">
-          <div class="rounded-[1.5rem] border border-white/15 bg-white/10 px-4 py-4 backdrop-blur sm:px-5">
+          <div class="rounded-[1.5rem] border border-white/15 bg-white/10 px-4 py-4 sm:px-5">
             <p class="text-xs uppercase tracking-[0.18em] text-slate-200/75">Game</p>
             <p class="mt-2 break-words text-base font-semibold text-white sm:text-lg">{{ state?.game.name }}</p>
           </div>
 
           <div
             v-if="isHostForCurrentGame"
-            class="rounded-[1.5rem] border border-white/15 bg-white/10 px-4 py-4 backdrop-blur sm:px-5"
+            class="rounded-[1.5rem] border border-white/15 bg-white/10 px-4 py-4 sm:px-5"
           >
             <p class="text-xs uppercase tracking-[0.18em] text-slate-200/75">Host Actions</p>
             <button
@@ -61,7 +56,7 @@
       {{ loadError }}
     </div>
 
-    <div v-else-if="pending" class="rounded-2xl border border-slate-200 bg-white/80 px-5 py-8 text-sm text-slate-600">
+    <div v-else-if="pending && !state" class="rounded-2xl border border-slate-200 bg-white/80 px-5 py-8 text-sm text-slate-600">
       Loading final standings...
     </div>
 
@@ -111,7 +106,7 @@ useSeoMeta({
   title: `Final Results ${joinToken.value}`,
 });
 
-const { data: state, pending, refresh } = await useAsyncData<GameStateResponse>(
+const { data: state, pending } = await useAsyncData<GameStateResponse>(
   `game-results-${joinToken.value}`,
   async () => {
     try {
@@ -160,7 +155,6 @@ async function restartGame() {
       },
     });
 
-    await refresh();
     await navigateTo(`/game/${joinToken.value}`, {
       replace: true,
     });
@@ -189,9 +183,25 @@ watch(
 onMounted(() => {
   void refreshHostAccess();
   refreshIntervalId = window.setInterval(() => {
-    void refresh();
+    void checkForGameRestart();
   }, 2000);
 });
+
+async function checkForGameRestart() {
+  try {
+    const latestState = await apiFetch<GameStateResponse>(
+      `/games/${joinToken.value}/state/`,
+    );
+
+    if (latestState.game.status !== "FINISHED") {
+      await navigateTo(`/game/${joinToken.value}`, {
+        replace: true,
+      });
+    }
+  } catch {
+    // Keep the completed standings visible during a transient connection issue.
+  }
+}
 
 onBeforeUnmount(() => {
   if (refreshIntervalId !== null) {
@@ -210,36 +220,4 @@ onBeforeUnmount(() => {
     linear-gradient(135deg, #0f172a 0%, #172554 52%, #1d4ed8 100%);
 }
 
-.results-beam {
-  position: absolute;
-  width: 18rem;
-  height: 18rem;
-  border-radius: 9999px;
-  filter: blur(26px);
-  opacity: 0.55;
-  animation: beam-drift 7s ease-in-out infinite;
-}
-
-.results-beam-left {
-  left: -5rem;
-  top: -6rem;
-  background: rgba(251, 191, 36, 0.45);
-}
-
-.results-beam-right {
-  right: -5rem;
-  bottom: -6rem;
-  background: rgba(59, 130, 246, 0.32);
-  animation-delay: 1.2s;
-}
-
-@keyframes beam-drift {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-
-  50% {
-    transform: translate3d(0, 18px, 0) scale(1.08);
-  }
-}
 </style>

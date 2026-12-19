@@ -1,21 +1,20 @@
 export function useCsrfToken() {
-  const config = useRuntimeConfig();
   const csrfToken = useState<string>(
     "csrf-token",
     () => "",
   );
 
-  async function getCsrfToken() {
+  async function getCsrfToken(forceRefresh = false) {
     if (import.meta.server) {
       return "";
     }
 
-    if (csrfToken.value) {
+    if (csrfToken.value && !forceRefresh) {
       return csrfToken.value;
     }
 
     const response = await $fetch<{ csrfToken: string }>(
-      `${config.public.backendOrigin}/api/csrf/`,
+      "/api/csrf/",
       {
         credentials: "include",
       },
@@ -27,5 +26,8 @@ export function useCsrfToken() {
 
   return {
     getCsrfToken,
+    setCsrfToken(value: string) {
+      csrfToken.value = value;
+    },
   };
 }

@@ -19,6 +19,7 @@ from lobby.player_views import (
 )
 from lobby.team_views import AssignTeamsView
 from music.genre_views import SelectRandomGenreView
+from music.catalog_views import GenreCatalogListCreateView
 from music.track_views import PrepareRandomTrackView
 from spotify.views import (
     SelectSpotifyDeviceView,
@@ -31,6 +32,7 @@ from spotify.views import (
 from .game_views import (
     CloseRegistrationView,
     FinishGameView,
+    GameDeleteView,
     GameListCreateView,
     GameStateView,
     PublicGameByCodeDetailView,
@@ -48,6 +50,12 @@ urlpatterns = [
     path("csrf/", CsrfTokenView.as_view(), name="csrf-token"),
     path("healthz/", HealthcheckView.as_view(), name="healthcheck"),
     path("games/", GameListCreateView.as_view(), name="game-list-create"),
+    path("genres/", GenreCatalogListCreateView.as_view(), name="genre-catalog"),
+    path(
+        "games/<uuid:game_id>/",
+        GameDeleteView.as_view(),
+        name="delete-game",
+    ),
     path(
         "games/join/code/<str:join_code>/",
         PublicGameByCodeDetailView.as_view(),

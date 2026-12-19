@@ -68,6 +68,7 @@ INSTALLED_APPS = [
     'channels',
     'rest_framework',
     'corsheaders',
+    'accounts',
     'games',
     'lobby',
     'gameplay',

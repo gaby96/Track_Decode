@@ -34,6 +34,7 @@ class GameAdmin(admin.ModelAdmin):
     )
     list_filter = ("status", "registration_open", "created_at")
     search_fields = ("name", "join_code", "host__username")
+    filter_horizontal = ("genres",)
     readonly_fields = (
         "id",
         "join_token",

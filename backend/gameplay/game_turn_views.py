@@ -15,6 +15,7 @@ from games.serializers import (
     GameTurnSerializer,
     HostTrackSerializer,
 )
+from music.genre_services import get_single_enabled_game_genre
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -849,11 +850,17 @@ class AdvanceTurnView(APIView):
                 )
 
             started_at = timezone.now()
+            default_genre = get_single_enabled_game_genre(game)
 
             GameTurn.objects.filter(
                 pk=next_turn.pk,
             ).update(
-                status=GameTurn.Status.ACTIVE,
+                status=(
+                    GameTurn.Status.GENRE_SELECTED
+                    if default_genre is not None
+                    else GameTurn.Status.ACTIVE
+                ),
+                genre=default_genre,
                 started_at=started_at,
             )
 
@@ -878,6 +885,15 @@ class AdvanceTurnView(APIView):
                         "name": updated_turn.team.name,
                         "color": updated_turn.team.color,
                     },
+                    "genre": (
+                        {
+                            "id": str(updated_turn.genre.pk),
+                            "name": updated_turn.genre.name,
+                            "color": updated_turn.genre.color,
+                        }
+                        if updated_turn.genre is not None
+                        else None
+                    ),
                 },
             }
 

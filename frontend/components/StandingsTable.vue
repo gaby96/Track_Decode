@@ -1,5 +1,5 @@
 <template>
-  <section class="rounded-[2rem] border border-white/70 bg-[var(--card)] p-4 shadow-pulse backdrop-blur sm:p-6 md:p-8">
+  <section class="motion-rise rounded-[2rem] border border-white/70 bg-[var(--card)] p-4 shadow-pulse backdrop-blur sm:p-6 md:p-8">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div class="min-w-0">
         <p class="text-sm font-medium uppercase tracking-[0.22em] text-slate-500">
@@ -10,11 +10,11 @@
       <p class="text-sm text-slate-500">{{ standings.length }} teams</p>
     </div>
 
-    <div class="mt-6 space-y-3">
+    <TransitionGroup name="rank" tag="div" class="relative mt-6 space-y-3">
       <div
         v-for="entry in standings"
         :key="entry.id"
-        class="grid items-start gap-4 rounded-[1.5rem] border border-slate-200/70 bg-white/85 p-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.8fr)_72px] lg:items-center"
+        class="motion-card grid items-start gap-4 rounded-[1.5rem] border border-slate-200/70 bg-white/85 p-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.8fr)_72px] lg:items-center"
       >
         <div class="flex min-w-0 items-center gap-3">
           <div
@@ -38,14 +38,16 @@
 
         <div>
           <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Points</p>
-          <p class="mt-1 text-2xl font-bold text-ink">{{ entry.total_points }}</p>
+          <Transition name="score" mode="out-in">
+            <p :key="entry.total_points" class="mt-1 text-2xl font-bold text-ink">{{ entry.total_points }}</p>
+          </Transition>
         </div>
 
         <div class="text-left text-sm text-slate-500 lg:text-right">
           Rank {{ entry.rank }}
         </div>
       </div>
-    </div>
+    </TransitionGroup>
   </section>
 </template>
 

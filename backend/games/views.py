@@ -12,6 +12,7 @@ import httpx
 from .game_views import (
     CloseRegistrationView,
     FinishGameView,
+    GameDeleteView,
     GameListCreateView,
     GameStateView,
     PublicGameByCodeDetailView,
@@ -61,6 +62,7 @@ __all__ = [
     "CloseVotingView",
     "CsrfTokenView",
     "FinishGameView",
+    "GameDeleteView",
     "GameListCreateView",
     "GameStateView",
     "HealthcheckView",

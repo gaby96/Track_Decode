@@ -9,6 +9,16 @@ export interface PublicGame {
   player_count: number;
 }
 
+export interface HostGenre {
+  id: string;
+  name: string;
+  color: string;
+  spotify_playlist_id: string;
+  is_enabled: boolean;
+  exclude_explicit: boolean;
+  created_at: string;
+}
+
 export interface HostGame {
   id: string;
   join_token: string;
@@ -16,6 +26,7 @@ export interface HostGame {
   name: string;
   number_of_teams: number;
   rounds_per_team: number;
+  genres: HostGenre[];
   status: string;
   registration_open: boolean;
   current_round: number;

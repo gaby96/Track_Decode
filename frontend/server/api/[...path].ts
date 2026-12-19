@@ -32,7 +32,7 @@ export default defineEventHandler(async (event) => {
 
   const body = event.method === "GET" || event.method === "HEAD"
     ? undefined
-    : await readRawBody(event, false);
+    : await readRawBody(event);
 
   let response: Response;
 

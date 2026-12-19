@@ -1,7 +1,8 @@
 <template>
-  <div class="space-y-8">
+  <NuxtPage v-if="route.path === resultsRoute" />
+  <div v-else class="space-y-8">
     <section
-      class="grid gap-6 rounded-[2rem] border border-white/70 bg-[var(--card-strong)] p-6 shadow-pulse backdrop-blur md:grid-cols-[1.2fr_0.8fr] md:p-8">
+      class="motion-rise grid gap-6 rounded-[2rem] border border-white/70 bg-[var(--card-strong)] p-6 shadow-pulse backdrop-blur md:grid-cols-[1.2fr_0.8fr] md:p-8">
       <div>
         <p class="text-sm font-medium uppercase tracking-[0.22em] text-slate-500">
           Live Game View
@@ -32,7 +33,7 @@
     <div class="grid gap-8 xl:grid-cols-[1.1fr_0.9fr]">
       <div class="space-y-8">
         <section v-if="storedSession"
-          class="rounded-[2rem] border border-white/70 bg-white/90 p-6 shadow-pulse backdrop-blur md:p-8">
+          class="motion-rise rounded-[2rem] border border-white/70 bg-white/90 p-6 shadow-pulse backdrop-blur md:p-8">
           <p class="text-sm font-medium uppercase tracking-[0.22em] text-slate-500">
             Your Seat
           </p>
@@ -95,7 +96,7 @@
         <CurrentTurnPanel v-else :turn="state?.current_turn || null" />
 
         <section v-if="votingPanelVisible"
-          class="rounded-[2rem] border border-white/70 bg-[var(--card)] p-6 shadow-pulse backdrop-blur md:p-8">
+          class="motion-rise rounded-[2rem] border border-white/70 bg-[var(--card)] p-6 shadow-pulse backdrop-blur md:p-8">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p class="text-sm font-medium uppercase tracking-[0.22em] text-slate-500">
@@ -152,7 +153,7 @@
         </section>
 
         <section v-if="leaderActionVisible"
-          class="rounded-[2rem] border border-amber-200 bg-amber-50 p-6 shadow-pulse md:p-8">
+          class="motion-rise rounded-[2rem] border border-amber-200 bg-amber-50 p-6 shadow-pulse md:p-8">
           <p class="text-sm font-medium uppercase tracking-[0.22em] text-amber-700">
             Leader Action
           </p>
@@ -561,6 +562,7 @@ function applyRealtimeEvent(payload: {
 
   const applyActiveTurnSnapshot = (activeTurn: Record<string, unknown>) => {
     const activeTeam = activeTurn.team;
+    const activeGenre = activeTurn.genre;
 
     state.value = {
       ...state.value,
@@ -579,7 +581,15 @@ function applyRealtimeEvent(payload: {
           name: String((activeTeam as Record<string, unknown> | undefined)?.name || ""),
           color: String((activeTeam as Record<string, unknown> | undefined)?.color || ""),
         },
-        genre: null,
+        genre: (
+          typeof activeGenre === "object" && activeGenre !== null
+            ? {
+                id: String((activeGenre as Record<string, unknown>).id || ""),
+                name: String((activeGenre as Record<string, unknown>).name || ""),
+                color: String((activeGenre as Record<string, unknown>).color || ""),
+              }
+            : null
+        ),
         track_ready: false,
       },
     };

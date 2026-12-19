@@ -1,6 +1,6 @@
 <template>
   <div class="grid gap-8 lg:grid-cols-[0.95fr_1.05fr]">
-    <section class="rounded-[2rem] border border-white/70 bg-[var(--card-strong)] p-6 shadow-pulse backdrop-blur md:p-8">
+    <section class="motion-rise rounded-[2rem] border border-white/70 bg-[var(--card-strong)] p-6 shadow-pulse backdrop-blur md:p-8">
       <p class="text-sm font-medium uppercase tracking-[0.22em] text-slate-500">
         Room Check
       </p>
@@ -66,7 +66,7 @@
       </div>
     </section>
 
-    <section class="rounded-[2rem] border border-slate-200/70 bg-white/85 p-6 shadow-pulse md:p-8">
+    <section class="motion-rise motion-rise-delay-1 rounded-[2rem] border border-slate-200/70 bg-white/85 p-6 shadow-pulse md:p-8">
       <p class="text-sm font-medium uppercase tracking-[0.22em] text-slate-500">
         Join Game
       </p>
