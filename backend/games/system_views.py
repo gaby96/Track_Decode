@@ -7,6 +7,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+
 @method_decorator(ensure_csrf_cookie, name="dispatch")
 class CsrfTokenView(APIView):
     permission_classes = (AllowAny,)
@@ -14,7 +15,7 @@ class CsrfTokenView(APIView):
 
     def get(self, request: Request) -> Response:
         return Response(
-            {"csrfToken": get_token(request)},
+            {"csrfToken": get_token(request._request)},
             status=status.HTTP_200_OK,
         )
 

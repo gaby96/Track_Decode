@@ -1,6 +1,5 @@
 # backend/games/constants.py
 
-from typing import Final
 
 STRING_ERROR_RESPONSES: dict[str, str] = {
     "spotify_not_connected_error_message": "Spotify is not connected.",

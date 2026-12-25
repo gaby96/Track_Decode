@@ -1,80 +1,30 @@
 <template>
   <NuxtPage v-if="route.path === resultsRoute" />
-  <div v-else class="space-y-8">
-    <section
-      class="motion-rise grid gap-6 rounded-[2rem] border border-white/70 bg-[var(--card-strong)] p-6 shadow-pulse backdrop-blur md:grid-cols-[1.2fr_0.8fr] md:p-8">
-      <div>
-        <p class="text-sm font-medium uppercase tracking-[0.22em] text-slate-500">
-          Live Game View
-        </p>
-        <h1 class="mt-2 font-display text-4xl text-ink">
-          {{ state?.game.name || "Loading room" }}
-        </h1>
+  <div v-else class="mx-auto max-w-6xl space-y-5">
+    <header class="flex flex-wrap items-center justify-between gap-3 border-b border-white/20 pb-4">
+      <h1 class="min-w-0 break-words font-display text-3xl text-white sm:text-4xl">
+        {{ state?.game.name || "Loading room" }}
+      </h1>
+      <div class="flex flex-wrap items-center gap-3">
+        <StatusBadge v-if="state" :status="state.game.status" />
+        <span role="status" class="inline-flex items-center gap-2 text-sm font-medium text-slate-100">
+          <span class="h-2 w-2 rounded-full" :class="socketState === 'live' ? 'bg-emerald-500' : 'bg-amber-500'" />
+          {{ socketLabel }}
+        </span>
       </div>
-
-      <div class="grid gap-4 sm:grid-cols-2">
-        <div class="rounded-[1.5rem] border border-slate-200/80 bg-white/85 p-4">
-          <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Game Status</p>
-          <div class="mt-2">
-            <StatusBadge v-if="state" :status="state.game.status" />
-          </div>
-        </div>
-        <div class="rounded-[1.5rem] border border-slate-200/80 bg-white/85 p-4">
-          <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Socket</p>
-          <p class="mt-2 text-sm font-medium text-slate-700">{{ socketLabel }}</p>
-        </div>
-      </div>
-    </section>
+    </header>
 
     <div v-if="loadError" class="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">
       {{ loadError }}
     </div>
 
-    <div class="grid gap-8 xl:grid-cols-[1.1fr_0.9fr]">
-      <div class="space-y-8">
-        <section v-if="storedSession"
-          class="motion-rise rounded-[2rem] border border-white/70 bg-white/90 p-6 shadow-pulse backdrop-blur md:p-8">
-          <p class="text-sm font-medium uppercase tracking-[0.22em] text-slate-500">
-            Your Seat
-          </p>
-          <div class="mt-4 flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h2 class="font-display text-3xl text-ink">
-                {{ storedSession.player.display_name }}
-              </h2>
-              <p class="mt-2 text-sm text-slate-600">
-                {{ playerTeamLabel }}
-              </p>
-            </div>
+    <div class="grid items-start gap-5" :class="{
+      'lg:grid-cols-[minmax(0,1fr)_21rem]': !isFinished && (storedSession || votingPanelVisible || leaderActionVisible),
+    }">
+      <div class="mx-auto grid w-full min-w-0 max-w-5xl gap-5">
+        <GameArena class="!my-0" v-if="!isFinished && state?.current_turn" :turn="state.current_turn" :standings="state.standings" />
 
-            <div v-if="playerTeam" class="rounded-[1.5rem] border px-4 py-3 text-sm font-bold" :style="{
-              borderColor: playerTeam.color,
-              color: playerTeam.color,
-              backgroundColor: `${playerTeam.color}12`,
-            }">
-              {{ playerTeam.name }}
-            </div>
-          </div>
-
-          <div v-if="playerTeam?.players.length"
-            class="mt-5 rounded-[1.5rem] border border-slate-200/80 bg-slate-50/85 p-4">
-            <p class="text-xs uppercase tracking-[0.18em] text-slate-500">
-              Team Members
-            </p>
-            <div class="mt-3 flex flex-wrap gap-2">
-              <div v-for="member in playerTeam.players" :key="member.id"
-                class="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
-                <span class="font-semibold text-ink">{{ member.display_name }}</span>
-                <span v-if="playerTeam.leader?.id === member.id"
-                  class="ml-2 text-xs font-bold uppercase tracking-[0.14em] text-amber-600">
-                  Leader
-                </span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <WinnersShowcase v-if="isFinished" :finished-at="state?.game.finished_at || null"
+        <WinnersShowcase v-if="isFinished" :world="!!state?.world" :finished-at="state?.game.finished_at || null"
           :standings="state?.standings || []" :winners="winningTeams">
           <template v-if="isHostForCurrentGame" #actions>
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -93,10 +43,21 @@
           </template>
         </WinnersShowcase>
 
+        <WorldRound v-else-if="state?.world" :key="state.world.id"
+          :question="state.world" :standings="state.standings" :total="state.game.rounds_per_team"
+          :send-answer="sendWorldAnswer" @refresh="refreshRealtimeState" />
+        <section v-else-if="state?.game.game_type === 'WORLD_TRIVIA'" class="rounded-3xl bg-white p-6">
+          <h2 class="font-display text-2xl">World Trivia</h2>
+          <p class="mt-2">Watch for the flag. Choose one country in ten seconds. Every correct answer adds to your team’s score.</p>
+          <p class="mt-3 font-bold">Waiting for the host to start…</p>
+        </section>
         <CurrentTurnPanel v-else :turn="state?.current_turn || null" />
 
+      </div>
+
+      <aside v-if="storedSession || votingPanelVisible || leaderActionVisible" class="grid min-w-0 gap-5">
         <section v-if="votingPanelVisible"
-          class="motion-rise rounded-[2rem] border border-white/70 bg-[var(--card)] p-6 shadow-pulse backdrop-blur md:p-8">
+          class="motion-rise rounded-[2rem] border border-white/70 bg-[var(--card)] p-5 shadow-pulse backdrop-blur">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p class="text-sm font-medium uppercase tracking-[0.22em] text-slate-500">
@@ -153,7 +114,7 @@
         </section>
 
         <section v-if="leaderActionVisible"
-          class="motion-rise rounded-[2rem] border border-amber-200 bg-amber-50 p-6 shadow-pulse md:p-8">
+          class="motion-rise rounded-[2rem] border border-amber-200 bg-amber-50 p-5 shadow-pulse">
           <p class="text-sm font-medium uppercase tracking-[0.22em] text-amber-700">
             Leader Action
           </p>
@@ -173,9 +134,49 @@
             {{ spinningGenre ? "Selecting..." : "Spin Genre" }}
           </button>
         </section>
-      </div>
 
-      <StandingsTable v-if="!isFinished" :standings="state?.standings || []" />
+        <section v-if="storedSession"
+          class="motion-rise rounded-[2rem] border border-white/70 bg-white/90 p-5 shadow-pulse backdrop-blur">
+          <p class="text-sm font-medium uppercase tracking-[0.22em] text-slate-500">
+            Your Seat
+          </p>
+          <div class="mt-4 flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 class="font-display text-3xl text-ink">
+                {{ storedSession.player.display_name }}
+              </h2>
+              <p class="mt-2 text-sm text-slate-600">
+                {{ playerTeamLabel }}
+              </p>
+            </div>
+
+            <div v-if="playerTeam" class="rounded-[1.5rem] border px-4 py-3 text-sm font-bold" :style="{
+              borderColor: playerTeam.color,
+              color: playerTeam.color,
+              backgroundColor: `${playerTeam.color}12`,
+            }">
+              {{ playerTeam.name }}
+            </div>
+          </div>
+
+          <div v-if="playerTeam?.players.length"
+            class="mt-5 rounded-[1.5rem] border border-slate-200/80 bg-slate-50/85 p-4">
+            <p class="text-xs uppercase tracking-[0.18em] text-slate-500">
+              Team Members
+            </p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <div v-for="member in playerTeam.players" :key="member.id"
+                class="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+                <span class="font-semibold text-ink">{{ member.display_name }}</span>
+                <span v-if="state?.game.game_type !== 'WORLD_TRIVIA' && playerTeam.leader?.id === member.id"
+                  class="ml-2 text-xs font-bold uppercase tracking-[0.14em] text-amber-600">
+                  Leader
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </aside>
     </div>
   </div>
 </template>
@@ -267,6 +268,10 @@ const playerTeamLabel = computed(() => {
 
   if (!storedSession.value.player.team_name) {
     return "You have not been assigned to a team yet.";
+  }
+
+  if (state.value?.game.game_type === "WORLD_TRIVIA") {
+    return `${playerTeam.value?.total_points ?? 0} team points`;
   }
 
   if (
@@ -385,7 +390,7 @@ onMounted(async () => {
 
   statePollIntervalId = window.setInterval(() => {
     void refreshRealtimeState();
-  }, STATE_POLL_INTERVAL_MS);
+  }, state.value?.game.game_type === "WORLD_TRIVIA" ? 2500 : STATE_POLL_INTERVAL_MS);
 });
 
 onBeforeUnmount(() => {
@@ -501,6 +506,36 @@ async function refreshPlayerSession() {
   }
 }
 
+async function sendWorldAnswer(question_id: string, choice: number): Promise<number> {
+  const channel = socket;
+  if (channel?.readyState === WebSocket.OPEN) {
+    const receipt = await new Promise<number | null>((resolve) => {
+      function finish(value: number | null) {
+        window.clearTimeout(timeout);
+        channel!.removeEventListener("message", receive);
+        resolve(value);
+      }
+      function receive(event: MessageEvent) {
+        const data = JSON.parse(event.data);
+        if (data.type === "world.receipt" && data.question_id === question_id) {
+          finish(data.choice ?? null);
+        }
+      }
+      const timeout = window.setTimeout(() => finish(null), 900);
+      channel.addEventListener("message", receive);
+      channel.send(JSON.stringify({ type: "world.answer", question_id, choice }));
+    });
+    if (receipt !== null) return receipt;
+  }
+  // An HTTP retry returns the original choice if the socket receipt was lost.
+  const result = await apiFetch<{ choice: number }>(`/world-trivia/${joinToken.value}/answers/`, {
+    method: "POST",
+    headers: { "X-CSRFToken": await getCsrfToken() },
+    body: { question_id, choice },
+  });
+  return result.choice;
+}
+
 function connectSocket() {
   if (reconnectTimeoutId !== null) {
     window.clearTimeout(reconnectTimeoutId);
@@ -508,9 +543,10 @@ function connectSocket() {
   }
 
   socketState.value = "connecting";
-  socket = new WebSocket(
-    `${websocketOrigin.value}/ws/games/${joinToken.value}/`,
-  );
+  const endpoint = new URL(`${websocketOrigin.value}/ws/games/${joinToken.value}/`);
+  // In local development the host can use loopback while players use the LAN address.
+  if (endpoint.port === "8000" && location.port === "3000") endpoint.hostname = location.hostname;
+  socket = new WebSocket(endpoint);
 
   socket.addEventListener("open", () => {
     socketState.value = "live";
@@ -532,6 +568,11 @@ function connectSocket() {
       data?: Record<string, unknown>;
     };
 
+    if (payload.type === "world.receipt") return;
+    if (payload.type === "world.question") {
+      await refresh();
+      return;
+    }
     if (payload.type === "connection.ready") {
       return;
     }

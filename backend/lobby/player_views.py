@@ -10,10 +10,6 @@ from django.views.decorators.csrf import csrf_protect
 from games.constants import STRING_ERROR_RESPONSES
 from games.models import Game
 from games.realtime import broadcast_game_event
-from games.serializers import (
-    PlayerJoinSerializer,
-    PublicPlayerSerializer,
-)
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
@@ -22,6 +18,8 @@ from rest_framework.views import APIView
 
 from lobby.models import Player
 from lobby.player_sessions import bind_player_to_session, get_session_player
+
+from .serializers import PlayerJoinSerializer, PublicPlayerSerializer
 
 
 @method_decorator(csrf_protect, name="dispatch")

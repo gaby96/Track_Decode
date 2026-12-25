@@ -1,3 +1,5 @@
+from django.db import transaction
+from game_types.models import GameType
 from gameplay.serializers import (
     AwardScoreSerializer,
     GameTurnSerializer,
@@ -10,7 +12,6 @@ from lobby.serializers import (
     PublicPlayerSerializer,
     TeamSerializer,
 )
-from django.db import transaction
 from music.models import Genre
 from music.serializers import (
     GameGenreInputSerializer,
@@ -46,6 +47,7 @@ class GameSerializer(serializers.ModelSerializer):
             "join_token",
             "join_code",
             "name",
+            "game_type",
             "number_of_teams",
             "rounds_per_team",
             "genres",
@@ -84,6 +86,12 @@ class GameSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         selected_genres = attrs.get("genre_ids", [])
         new_genres = attrs.get("new_genres", [])
+        game_type = attrs.get("game_type")
+        if game_type and game_type.pk == GameType.WORLD:
+            if selected_genres or new_genres:
+                raise serializers.ValidationError({"genres": "World Trivia does not use genres."})
+            return attrs
+
         if not selected_genres and not new_genres:
             raise serializers.ValidationError(
                 {"genres": "Choose or add at least one genre."}
@@ -135,6 +143,7 @@ class PublicGameSerializer(serializers.ModelSerializer):
             "join_token",
             "join_code",
             "name",
+            "game_type",
             "number_of_teams",
             "rounds_per_team",
             "status",

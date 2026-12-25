@@ -1,40 +1,27 @@
 # Track Decode
 
-Track Decode is a Django + Channels backend with a Nuxt frontend for a live team music quiz.
+Track Decode is a live team quiz for Music Trivia and World Trivia, built with Django, Channels and Nuxt.
+
+## Local development
+
+Copy [backend/env.example](backend/env.example) to `backend/.env` if you don't already have one. Set a unique `SECRET_KEY` and supply Spotify credentials for Music Trivia.
+
+Run `docker compose up -d --build` from the repository root and open [Track Decode](http://127.0.0.1:3000).
+
+## Django import sorting
+
+Install the Git hook once per clone from the repository root.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install pre-commit==4.7.0
+.venv/bin/pre-commit install --install-hooks
+```
+
+On commit, Ruff organizes imports in staged Python files under `backend/`. If it makes changes, review and stage the fixes before committing again. Use `git add -p` for partially staged files.
+
+To organize imports in all tracked backend Python files, run `.venv/bin/pre-commit run django-imports --all-files`.
 
 ## Oracle deployment
 
-Oracle Free is the better fit for this realtime app if you want a single always-on VM instead of Render Free sleep behavior.
-
-Deployment assets for Oracle are in [deploy/oracle/README.md](/Users/litt/Desktop/Spotify_Game/Track_Decode/deploy/oracle/README.md).
-
-## Render deploy
-
-This repo now includes [render.yaml](/Users/litt/Desktop/Spotify_Game/Track_Decode/render.yaml) for a full Render Blueprint deployment:
-
-- `track-decode-backend` web service
-- `track-decode-frontend` Nuxt web service
-- `track-decode-db` Postgres database
-- `track-decode-redis` Render Key Value instance
-
-On the free Render setup, the Celery worker runs inside the same `track-decode-backend` web service as Django/Daphne.
-
-To deploy:
-
-1. Push this repo to GitHub.
-2. In Render, choose `New > Blueprint`.
-3. Connect the `Track_Decode` repo and deploy the root `render.yaml`.
-4. During the initial Blueprint setup, provide:
-   - `SPOTIFY_CLIENT_ID`
-   - `SPOTIFY_CLIENT_SECRET`
-5. After the backend is live, set your Spotify app callback URL to:
-   - `https://<your-backend-service>.onrender.com/api/spotify/callback/`
-
-Important:
-
-- The Blueprint is configured for Render `free` plans.
-- `track-decode-backend` runs both Daphne and Celery in one container because free Render does not give you a separate always-on worker without moving off the free web-service model.
-- Free Render web services spin down after 15 minutes of no inbound traffic, so both the Django app and the embedded Celery worker stop when the backend sleeps.
-- Free Render Postgres expires 30 days after creation.
-- Free Render Key Value is in-memory only and can lose its data on restart.
-- For custom production domains, add them in Render after the first deploy.
+Follow the [Oracle deployment guide](deploy/oracle/README.md) to run the app on a single VM with Docker Compose.

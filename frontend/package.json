@@ -15,10 +15,12 @@
   },
   "dependencies": {
     "nuxt": "3.21.11",
-    "qrcode": "^1.5.4"
+    "qrcode": "^1.5.4",
+    "three": "0.180.0"
   },
   "devDependencies": {
     "@nuxtjs/tailwindcss": "6.12.1",
+    "@types/three": "0.180.0",
     "oxc-parser": "0.143.0"
   }
 }

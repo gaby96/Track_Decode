@@ -1,0 +1,10 @@
+repos:
+  - repo: local
+    hooks:
+      - id: django-imports
+        name: Organize Django imports
+        language: python
+        additional_dependencies: [ruff==0.17.8]
+        entry: ruff check --select I --fix
+        files: ^backend/.*\.py$
+        types: [file]

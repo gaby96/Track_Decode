@@ -18,8 +18,8 @@ from lobby.player_views import (
     PlayerSessionDetailView,
 )
 from lobby.team_views import AssignTeamsView
-from music.genre_views import SelectRandomGenreView
 from music.catalog_views import GenreCatalogListCreateView
+from music.genre_views import SelectRandomGenreView
 from music.track_views import PrepareRandomTrackView
 from spotify.views import (
     SelectSpotifyDeviceView,

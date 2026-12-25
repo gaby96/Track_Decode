@@ -24,7 +24,7 @@ That same-origin layout avoids the cross-origin cookie problems you hit on separ
 
 ## Oracle Free Fit
 
-Oracle Always Free is a better fit for this app than Render Free because your backend, websocket server, and Celery worker stay on a VM you control instead of sleeping after inactivity.
+The backend, WebSocket server and Celery worker run together on a VM you control.
 
 Important Oracle caveats:
 

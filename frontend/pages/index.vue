@@ -3,12 +3,11 @@
     <section class="motion-rise space-y-6 rounded-[2.5rem] border border-white/70 bg-[var(--card-strong)] p-8 shadow-pulse backdrop-blur md:p-12">
       <div class="space-y-4">
         <h1 class="max-w-3xl font-display text-5xl leading-tight text-ink md:text-6xl">
-          Team up. Decode the track. Climb the leaderboard.
+          Team up. Name the track or spot the flag.
         </h1>
         <p class="max-w-2xl text-lg leading-8 text-slate-600">
-          Join a live music quiz, get placed on a team, and vote for your team
-          leader. When your turn comes, spin for a genre, listen to the clip,
-          and name the song and artist before the answer is revealed.
+          Join Music Trivia to identify a song and artist, or play World Trivia
+          to match flags to countries. Every correct answer helps your team.
         </p>
       </div>
 
@@ -20,13 +19,13 @@
         </div>
         <div class="rounded-[1.75rem] border border-slate-200/70 bg-white/85 p-5">
           <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Step 2</p>
-          <p class="mt-2 text-lg font-bold text-ink">Vote and spin</p>
-          <p class="mt-2 text-sm text-slate-600">Vote for your team leader. On your team's turn, the leader spins to choose a random genre.</p>
+          <p class="mt-2 text-lg font-bold text-ink">Get ready</p>
+          <p class="mt-2 text-sm text-slate-600">In Music Trivia, elect a leader to spin for a genre. In World Trivia, everyone plays at once.</p>
         </div>
         <div class="rounded-[1.75rem] border border-slate-200/70 bg-white/85 p-5">
           <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Step 3</p>
           <p class="mt-2 text-lg font-bold text-ink">Guess and score</p>
-          <p class="mt-2 text-sm text-slate-600">Name the song or artist for 1 point, or get both for 3. Every score updates the live standings.</p>
+          <p class="mt-2 text-sm text-slate-600">Score up to 3 points per track or 1,000 per flag. The faster you identify a flag, the more you earn.</p>
         </div>
       </div>
     </section>
@@ -75,9 +74,8 @@
         </p>
         <h2 class="mt-2 font-display text-3xl text-ink">Lead every round from one screen</h2>
         <p class="mt-3 text-sm leading-7 text-slate-600">
-          Create the room, display the join code, assign teams, control the
-          music, reveal each answer, award points, and keep the live standings
-          moving.
+          Share the room code and assign teams. Control the music and score each turn,
+          or run timed flag questions with automatic scoring.
         </p>
         <div class="mt-5 flex flex-col gap-3 sm:flex-row">
           <NuxtLink

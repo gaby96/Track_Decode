@@ -6,8 +6,8 @@ from unittest.mock import Mock, patch
 import httpx
 from asgiref.sync import sync_to_async
 from channels.layers import get_channel_layer
-from channels.testing import WebsocketCommunicator
 from channels.routing import URLRouter
+from channels.testing import WebsocketCommunicator
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.sessions.backends.db import SessionStore
@@ -19,13 +19,12 @@ from django.test import (
 )
 from django.urls import reverse
 from django.utils import timezone
-
-from .admin import GameAdmin
 from gameplay.models import GameTurn, ScoreEvent
 from lobby.models import Player, Team
 from lobby.player_sessions import PLAYER_SESSIONS_KEY
 from music.models import Genre, Track
 
+from .admin import GameAdmin
 from .models import JOIN_CODE_LENGTH, Game
 from .routing import websocket_urlpatterns
 from .views import PLAYBACK_CLIP_DURATION_SECONDS
@@ -39,6 +38,9 @@ from .views import PLAYBACK_CLIP_DURATION_SECONDS
     }
 )
 class GameRealtimeTests(TransactionTestCase):
+    # Restore the game types seeded by migrations after each database flush.
+    serialized_rollback = True
+
     def setUp(self) -> None:
         user_model = get_user_model()
         self.host = user_model.objects.create_user(

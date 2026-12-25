@@ -4,6 +4,7 @@ from typing import cast
 
 import httpx
 from celery import Task
+from django.conf import settings
 from django.contrib.sessions.backends.base import SessionBase
 from django.db import transaction
 from django.shortcuts import get_object_or_404
@@ -11,11 +12,8 @@ from django.utils import timezone
 from games.constants import STRING_ERROR_RESPONSES
 from games.models import Game
 from games.realtime import broadcast_game_event
-from games.serializers import (
-    GameTurnSerializer,
-    HostTrackSerializer,
-)
 from music.genre_services import get_single_enabled_game_genre
+from music.serializers import HostTrackSerializer
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -28,6 +26,8 @@ from spotify.services import (
 from spotify.tasks import stop_spotify_playback
 
 from gameplay.models import GameTurn
+
+from .serializers import GameTurnSerializer
 
 PLAYBACK_CLIP_DURATION_SECONDS = 15
 
@@ -44,7 +44,7 @@ def _find_replacement_spotify_device(
         return None
 
     devices_response = httpx.get(
-        "https://api.spotify.com/v1/me/player/devices",
+        settings.SPOTIFY_DEVICES_URL,
         headers={
             "Authorization": f"Bearer {access_token}",
         },

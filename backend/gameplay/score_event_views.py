@@ -2,23 +2,21 @@ from functools import partial
 from typing import cast
 
 from django.db import transaction
-from django.db.models import Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from games.models import Game
 from games.realtime import broadcast_game_event
-from games.serializers import (
-    AwardScoreSerializer,
-    GameTurnSerializer,
-    ScoreEventSerializer,
-)
 from lobby.models import Player, Team
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from world_trivia.services import team_points
 
 from gameplay.models import GameTurn, ScoreEvent
+from gameplay.services import GameTurnService
+
+from .serializers import AwardScoreSerializer, GameTurnSerializer, ScoreEventSerializer
 
 
 class AwardScoreView(APIView):
@@ -68,21 +66,9 @@ class AwardScoreView(APIView):
                 game=game,
             )
 
-            if game.status != Game.Status.IN_PROGRESS:
-                return Response(
-                    {"detail": ("The game is not currently in progress.")},
-                    status=status.HTTP_409_CONFLICT,
-                )
-
-            if turn.status != GameTurn.Status.ANSWER_REVEALED:
-                return Response(
-                    {
-                        "detail": (
-                            "The answer must be revealed before points can be awarded."
-                        )
-                    },
-                    status=status.HTTP_409_CONFLICT,
-                )
+            game_turn_status_check = GameTurnService.check_game_and_turn_status(game, turn)
+            if game_turn_status_check:
+                return game_turn_status_check
 
             if ScoreEvent.objects.filter(turn=turn).exists():
                 return Response(
@@ -102,22 +88,11 @@ class AwardScoreView(APIView):
                 awarded_by=request.user,
             )
 
-            completed_at = timezone.now()
-
-            GameTurn.objects.filter(
-                pk=turn.pk,
-            ).update(
-                status=GameTurn.Status.COMPLETED,
-                completed_at=completed_at,
-            )
-
-            team_total_result = ScoreEvent.objects.filter(
+            completed_at, team_total_result = GameTurnService.complete_turn_and_get_team_total(
+                turn=turn,
                 game=game,
-                team=team,
-            ).aggregate(
-                total=Sum("points"),
+                team=team
             )
-
             team_total = team_total_result["total"] or 0
 
             updated_turn = GameTurn.objects.select_related(
@@ -179,19 +154,13 @@ class PublicLeaderboardView(APIView):
             join_token=join_token,
         )
 
-        teams = Team.objects.filter(
-            game=game,
+        teams = Team.objects.filter(game=game).annotate(
+            total_points=team_points(game, timezone.now())
         ).order_by("position")
-
         leaderboard_entries = []
 
         for team in teams:
-            score_result = ScoreEvent.objects.filter(
-                game=game,
-                team=team,
-            ).aggregate(total=Sum("points"))
-
-            total_score = score_result["total"] or 0
+            total_score = getattr(team, "total_points", 0)
 
             player_count = Player.objects.filter(
                 game=game,

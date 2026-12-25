@@ -3,10 +3,11 @@ from functools import partial
 from typing import cast
 
 from django.db import transaction
-from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from gameplay.models import GameTurn, ScoreEvent
+from game_types.models import GameType
+from gameplay.models import GameTurn
+from gameplay.serializers import GameTurnSerializer
 from lobby.models import Player, Team
 from music.genre_services import get_single_enabled_game_genre
 from rest_framework import generics, status
@@ -14,17 +15,17 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from world_trivia.services import open_question, team_points, world_state
 
 from .constants import STRING_ERROR_RESPONSES
 from .models import Game
 from .realtime import broadcast_game_event
+from .results import finish_game
 from .serializers import (
     GameRoundsPerTeamUpdateSerializer,
     GameSerializer,
-    GameTurnSerializer,
     PublicGameSerializer,
 )
-
 
 DELETABLE_GAME_STATUSES = frozenset(
     {
@@ -241,6 +242,9 @@ class StartGameView(APIView):
                 host=request.user,
             )
 
+            if game.game_type_id == GameType.WORLD:
+                return open_question(game, first=True)
+
             if game.status != Game.Status.VOTING_CLOSED:
                 return Response(
                     {
@@ -411,6 +415,9 @@ class StartNextRoundView(APIView):
                     },
                     status=status.HTTP_409_CONFLICT,
                 )
+
+            if game.game_type_id == GameType.WORLD:
+                return open_question(game)
 
             current_round = game.current_round
 
@@ -627,105 +634,12 @@ class FinishGameView(APIView):
 
             finished_at = timezone.now()
 
-            game.status = Game.Status.FINISHED
-            game.registration_open = False
-            game.finished_at = finished_at
-            game.save(
-                update_fields=[
-                    "status",
-                    "registration_open",
-                    "finished_at",
-                    "updated_at",
-                ]
-            )
+            if game.game_type_id == GameType.WORLD and game.questions.filter(
+                closes_at__gt=finished_at
+            ).exists():
+                return Response({"detail": "Wait for the flag reveal."}, status=409)
 
-            teams = list(
-                Team.objects.filter(
-                    game=game,
-                ).order_by("position")
-            )
-
-            standings: list[dict[str, object]] = []
-
-            for team in teams:
-                score_result = ScoreEvent.objects.filter(
-                    game=game,
-                    team=team,
-                ).aggregate(
-                    total=Sum("points"),
-                )
-
-                total_score = score_result["total"] or 0
-
-                standings.append(
-                    {
-                        # Strings are safe for both DRF JSON responses
-                        # and the Channels Redis serializer.
-                        "team_id": str(team.pk),
-                        "team_name": team.name,
-                        "color": team.color,
-                        "score": total_score,
-                        "team_position": team.position,
-                    }
-                )
-
-            standings.sort(
-                key=lambda entry: (
-                    -cast(int, entry["score"]),
-                    cast(int, entry["team_position"]),
-                )
-            )
-
-            previous_score: int | None = None
-            current_rank = 0
-
-            for index, entry in enumerate(
-                standings,
-                start=1,
-            ):
-                entry_score = cast(
-                    int,
-                    entry["score"],
-                )
-
-                if entry_score != previous_score:
-                    current_rank = index
-
-                entry["rank"] = current_rank
-                previous_score = entry_score
-
-            winning_score = cast(int, standings[0]["score"]) if standings else 0
-
-            winners: list[dict[str, object]] = [
-                {
-                    "team_id": entry["team_id"],
-                    "team_name": entry["team_name"],
-                    "color": entry["color"],
-                    "score": entry["score"],
-                    "rank": entry["rank"],
-                }
-                for entry in standings
-                if cast(int, entry["score"]) == winning_score
-            ]
-
-            event_data = {
-                "game_id": str(game.pk),
-                "status": game.status,
-                "registration_open": game.registration_open,
-                "finished_at": finished_at.isoformat(),
-                "winners": winners,
-                "standings": standings,
-            }
-
-            transaction.on_commit(
-                partial(
-                    broadcast_game_event,
-                    game.join_token,
-                    "game.finished",
-                    event_data,
-                ),
-                robust=True,
-            )
+            winners, standings = finish_game(game, finished_at)
 
         return Response(
             {
@@ -759,6 +673,7 @@ class RestartGameView(APIView):
                     status=status.HTTP_409_CONFLICT,
                 )
 
+            game.questions.all().delete()
             Player.objects.filter(game=game).update(team=None)
             GameTurn.objects.filter(game=game).delete()
             Team.objects.filter(game=game).delete()
@@ -815,15 +730,11 @@ class GameStateView(APIView):
             join_token=join_token,
         )
 
+        now = timezone.now()
         teams = list(
             Team.objects.filter(game=game)
             .select_related("leader")
-            .annotate(
-                total_points=Sum(
-                    "score_events__points",
-                    filter=Q(score_events__game=game),
-                )
-            )
+            .annotate(total_points=team_points(game, now))
             .order_by("position")
         )
         team_members: dict[int, list[dict[str, str]]] = {}
@@ -989,6 +900,7 @@ class GameStateView(APIView):
                     "id": str(game.pk),
                     "join_token": str(game.join_token),
                     "name": game.name,
+                    "game_type": game.game_type_id,
                     "status": game.status,
                     "registration_open": game.registration_open,
                     "number_of_teams": game.number_of_teams,
@@ -1000,6 +912,7 @@ class GameStateView(APIView):
                         else None
                     ),
                 },
+                "world": world_state(game, request.session, now) if game.game_type_id == GameType.WORLD else None,
                 "current_turn": current_turn_data,
                 "standings": teams_data,
             },

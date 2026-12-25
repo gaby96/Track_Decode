@@ -9,13 +9,10 @@ from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
 from gameplay.models import GameTurn
+from gameplay.serializers import GameTurnSerializer
 from games.constants import STRING_ERROR_RESPONSES
 from games.models import Game
 from games.realtime import broadcast_game_event
-from games.serializers import (
-    GameTurnSerializer,
-    GenreSerializer,
-)
 from lobby.models import Team
 from lobby.player_sessions import get_session_player
 from rest_framework import status
@@ -24,6 +21,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from music.genre_services import get_enabled_genres_for_game
+
+from .serializers import GenreSerializer
 
 
 @method_decorator(csrf_protect, name="dispatch")

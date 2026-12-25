@@ -1,6 +1,7 @@
 from typing import cast
 
 import httpx
+from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.sessions.backends.base import SessionBase
 from django.core.exceptions import PermissionDenied
@@ -8,7 +9,6 @@ from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
-
 from spotify.services import (
     SpotifyNotConnectedError,
     SpotifyServiceError,
@@ -23,6 +23,7 @@ class GameAdmin(admin.ModelAdmin):
     change_form_template = "admin/games/game/change_form.html"
     list_display = (
         "name",
+        "game_type",
         "join_code",
         "number_of_teams",
         "rounds_per_team",
@@ -32,7 +33,7 @@ class GameAdmin(admin.ModelAdmin):
         "host",
         "created_at",
     )
-    list_filter = ("status", "registration_open", "created_at")
+    list_filter = ("game_type", "status", "registration_open", "created_at")
     search_fields = ("name", "join_code", "host__username")
     filter_horizontal = ("genres",)
     readonly_fields = (
@@ -150,7 +151,7 @@ def get_spotify_devices(request, session):
     )
     spotify_connected = True
     devices_response = httpx.get(
-        "https://api.spotify.com/v1/me/player/devices",
+        settings.SPOTIFY_DEVICES_URL,
         headers={"Authorization": f"Bearer {access_token}"},
         timeout=15.0,
     )

@@ -11,9 +11,6 @@ from django.shortcuts import get_object_or_404
 from django.utils.http import url_has_allowed_host_and_scheme
 from games.constants import STRING_ERROR_RESPONSES
 from games.models import Game
-from games.serializers import (
-    SpotifyDeviceSelectionSerializer,
-)
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -24,6 +21,8 @@ from spotify.services import (
     SpotifyServiceError,
     get_valid_access_token,
 )
+
+from .serializers import SpotifyDeviceSelectionSerializer
 
 
 class SpotifyLoginView(APIView):
@@ -215,7 +214,7 @@ class SpotifyDeviceListView(APIView):
             access_token = get_valid_access_token(session, user_id=request.user.pk)
 
             spotify_response = httpx.get(
-                "https://api.spotify.com/v1/me/player/devices",
+                settings.SPOTIFY_DEVICES_URL,
                 headers={
                     "Authorization": f"Bearer {access_token}",
                 },
@@ -292,7 +291,7 @@ class SelectSpotifyDeviceView(APIView):
             access_token = get_valid_access_token(session, user_id=request.user.pk)
 
             devices_response = httpx.get(
-                "https://api.spotify.com/v1/me/player/devices",
+                settings.SPOTIFY_DEVICES_URL,
                 headers={
                     "Authorization": f"Bearer {access_token}",
                 },

@@ -1,4 +1,7 @@
+export type GameType = "MUSIC_TRIVIA" | "WORLD_TRIVIA";
+
 export interface PublicGame {
+  game_type: GameType;
   join_token: string;
   join_code: string;
   name: string;
@@ -20,6 +23,7 @@ export interface HostGenre {
 }
 
 export interface HostGame {
+  game_type: GameType;
   id: string;
   join_token: string;
   join_code: string;
@@ -101,7 +105,9 @@ export interface CurrentTurn {
 }
 
 export interface GameStateResponse {
+  world?: WorldQuestion | null;
   game: {
+    game_type: GameType;
     id: string;
     join_token: string;
     name: string;
@@ -132,4 +138,30 @@ export interface VotingCandidatesResponse {
 
 export interface StoredPlayerSession {
   player: PublicPlayer;
+}
+
+export interface WorldQuestion {
+  id: string;
+  number: number;
+  flag_url: string;
+  options: string[];
+  server_time: string;
+  opens_at: string;
+  closes_at: string;
+  advance_at: string;
+  answered: number;
+  can_play: boolean;
+  choice: number | null;
+  revealed: boolean;
+  correct_index?: number;
+  points?: number;
+  fastest_fingers?: Array<{ name: string; points: number }>;
+  players?: Array<{
+    id: string;
+    name: string;
+    team: string;
+    points: number;
+    correct: number;
+    best_ms: number | null;
+  }>;
 }

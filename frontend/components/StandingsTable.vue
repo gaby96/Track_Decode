@@ -14,18 +14,17 @@
       <div
         v-for="entry in standings"
         :key="entry.id"
-        class="motion-card grid items-start gap-4 rounded-[1.5rem] border border-slate-200/70 bg-white/85 p-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.8fr)_72px] lg:items-center"
+        class="motion-card grid items-start gap-4 rounded-[1.5rem] border border-slate-200/70 bg-white/85 p-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.8fr)] lg:items-center"
       >
         <div class="flex min-w-0 items-center gap-3">
           <div
-            class="flex h-12 w-12 items-center justify-center rounded-2xl text-lg font-bold text-white"
+            aria-hidden="true"
+            class="h-4 w-4 shrink-0 rounded-full"
             :style="{ backgroundColor: entry.color }"
-          >
-            {{ entry.rank }}
-          </div>
+          />
           <div class="min-w-0">
             <p class="break-words text-base font-bold text-ink sm:text-lg">{{ entry.name }}</p>
-            <p class="text-sm text-slate-500">Position {{ entry.position }}</p>
+            <p class="text-sm text-slate-500">{{ ordinalLabel(entry.position) }}</p>
           </div>
         </div>
 
@@ -42,16 +41,13 @@
             <p :key="entry.total_points" class="mt-1 text-2xl font-bold text-ink">{{ entry.total_points }}</p>
           </Transition>
         </div>
-
-        <div class="text-left text-sm text-slate-500 lg:text-right">
-          Rank {{ entry.rank }}
-        </div>
       </div>
     </TransitionGroup>
   </section>
 </template>
 
 <script setup lang="ts">
+import { ordinalLabel } from "~/lib/ordinalLabel";
 import type { StandingsEntry } from "~/types/game";
 
 defineProps<{

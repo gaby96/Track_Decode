@@ -25,11 +25,14 @@ services:
     environment:
       DEBUG: ${DEBUG:-false}
       SECRET_KEY: ${DJANGO_SECRET_KEY}
+      STATIC_URL: ${STATIC_URL:-/static/}
       DATABASE_URL: sqlite:///${SQLITE_PATH}
       CELERY_BROKER_URL: redis://redis:6379/0
       REDIS_CHANNEL_URL: redis://redis:6379/1
       SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID}
       SPOTIFY_CLIENT_SECRET: ${SPOTIFY_CLIENT_SECRET}
+      FLAGCDN_BASE_URL: ${FLAGCDN_BASE_URL:-https://flagcdn.com/}
+      SPOTIFY_DEVICES_URL: ${SPOTIFY_DEVICES_URL:-https://api.spotify.com/v1/me/player/devices}
       SPOTIFY_REDIRECT_URI: ${APP_ORIGIN}/api/spotify/callback/
       FRONTEND_ORIGIN: ${APP_ORIGIN}
       ALLOWED_HOSTS: ${APP_DOMAIN},127.0.0.1,localhost
@@ -57,11 +60,14 @@ services:
     environment:
       DEBUG: ${DEBUG:-false}
       SECRET_KEY: ${DJANGO_SECRET_KEY}
+      STATIC_URL: ${STATIC_URL:-/static/}
       DATABASE_URL: sqlite:///${SQLITE_PATH}
       CELERY_BROKER_URL: redis://redis:6379/0
       REDIS_CHANNEL_URL: redis://redis:6379/1
       SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID}
       SPOTIFY_CLIENT_SECRET: ${SPOTIFY_CLIENT_SECRET}
+      FLAGCDN_BASE_URL: ${FLAGCDN_BASE_URL:-https://flagcdn.com/}
+      SPOTIFY_DEVICES_URL: ${SPOTIFY_DEVICES_URL:-https://api.spotify.com/v1/me/player/devices}
       SPOTIFY_REDIRECT_URI: ${APP_ORIGIN}/api/spotify/callback/
       FRONTEND_ORIGIN: ${APP_ORIGIN}
       ALLOWED_HOSTS: ${APP_DOMAIN},127.0.0.1,localhost

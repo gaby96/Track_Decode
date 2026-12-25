@@ -8,13 +8,10 @@ from django.contrib.sessions.backends.base import SessionBase
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from gameplay.models import GameTurn
+from gameplay.serializers import GameTurnSerializer
 from games.constants import STRING_ERROR_RESPONSES
 from games.models import Game
 from games.realtime import broadcast_game_event
-from games.serializers import (
-    GameTurnSerializer,
-    HostTrackSerializer,
-)
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -26,6 +23,8 @@ from spotify.services import (
 )
 
 from music.models import Track
+
+from .serializers import HostTrackSerializer
 
 
 class PrepareRandomTrackView(APIView):

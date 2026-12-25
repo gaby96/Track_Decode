@@ -11,11 +11,7 @@ from django.views.decorators.csrf import csrf_protect
 from games.constants import STRING_ERROR_RESPONSES
 from games.models import Game
 from games.realtime import broadcast_game_event
-from games.serializers import (
-    GameSerializer,
-    PublicPlayerSerializer,
-    TeamSerializer,
-)
+from games.serializers import GameSerializer
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
@@ -25,6 +21,7 @@ from rest_framework.views import APIView
 from lobby.models import LeaderVote, Player, Team
 
 from .player_sessions import get_session_player
+from .serializers import PublicPlayerSerializer, TeamSerializer
 
 
 class OpenVotingView(APIView):

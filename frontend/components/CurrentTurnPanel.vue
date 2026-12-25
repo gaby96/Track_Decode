@@ -1,41 +1,29 @@
 <template>
   <section
-    class="motion-rise rounded-[2rem] border border-white/70 bg-[var(--card-strong)] p-6 shadow-pulse backdrop-blur md:p-8"
+    class="motion-rise rounded-[2rem] border border-white/70 bg-[var(--card-strong)] p-5 shadow-pulse backdrop-blur"
   >
-    <div v-if="turn" class="space-y-6">
+    <div v-if="turn" class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p class="text-sm font-medium uppercase tracking-[0.22em] text-slate-500">
-            Current Turn
-          </p>
-          <h2 class="font-display text-3xl text-ink">
-            {{ turn.team.name }}
-          </h2>
-        </div>
+        <h2 class="flex min-w-0 items-center gap-3 font-display text-2xl text-ink">
+          <span class="h-4 w-4 shrink-0 rounded-full" :style="{ backgroundColor: turn.team.color }" />
+          <span class="break-words">{{ turn.team.name }}</span>
+        </h2>
         <StatusBadge :status="turn.status" />
       </div>
-
-      <div class="grid gap-4 md:grid-cols-3">
-        <div class="rounded-3xl border border-slate-200/80 bg-white/80 p-4">
-          <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Round</p>
-          <p class="mt-2 text-2xl font-bold text-ink">{{ turn.round_number }}</p>
+      <dl class="grid grid-cols-[auto_auto_1fr] divide-x divide-slate-200 border-t border-slate-200 pt-4 text-sm">
+        <div class="pr-4 sm:pr-8">
+          <dt class="text-slate-500">Round</dt>
+          <dd class="font-bold text-ink">{{ turn.round_number }}</dd>
         </div>
-        <div class="rounded-3xl border border-slate-200/80 bg-white/80 p-4">
-          <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Position</p>
-          <p class="mt-2 text-2xl font-bold text-ink">{{ turn.turn_position }}</p>
+        <div class="px-4 sm:px-8">
+          <dt class="text-slate-500">Turn</dt>
+          <dd class="font-bold text-ink">{{ turn.turn_position }}</dd>
         </div>
-        <div class="rounded-3xl border border-slate-200/80 bg-white/80 p-4">
-          <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Genre</p>
-          <p class="mt-2 text-2xl font-bold text-ink">
-            {{ turn.status === "ACTIVE" ? "Waiting" : (turn.genre?.name || "Waiting") }}
-          </p>
+        <div class="min-w-0 pl-4 sm:pl-8">
+          <dt class="text-slate-500">Genre</dt>
+          <dd class="break-words font-bold text-ink">{{ turn.status === "ACTIVE" ? "Waiting" : turn.genre?.name || "Waiting" }}</dd>
         </div>
-      </div>
-
-      <div class="rounded-[1.75rem] p-5 text-white" :style="{ backgroundColor: turn.team.color }">
-        <p class="text-sm uppercase tracking-[0.2em] text-white/80">Team On Deck</p>
-        <p class="mt-2 text-2xl font-bold">{{ turn.team.name }}</p>
-      </div>
+      </dl>
 
       <Transition name="reveal" mode="out-in">
         <div
@@ -55,13 +43,6 @@
             <p class="mt-1 text-base text-slate-700">{{ turn.answer.artist }}</p>
             <p class="mt-2 text-sm text-slate-500">{{ turn.answer.album }}</p>
           </div>
-        </div>
-        <div
-          v-else
-          key="hidden-answer"
-          class="rounded-[1.75rem] border border-dashed border-slate-300 bg-white/70 p-5 text-slate-600"
-        >
-          Song title and artist stay hidden until the admin reveals the answer.
         </div>
       </Transition>
     </div>

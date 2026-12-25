@@ -5,9 +5,9 @@
         <p class="text-sm font-medium uppercase tracking-[0.22em] text-slate-500">
           Host Dashboard
         </p>
-        <h1 class="mt-2 font-display text-4xl text-ink">Build the game, choose the music, then open the room</h1>
+        <h1 class="mt-2 font-display text-4xl text-ink">Create a trivia game</h1>
         <p class="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
-          Set the team format, connect each genre to a Spotify playlist, and review everything before players join.
+          Choose a game type, set the number of teams and rounds, then review your room.
         </p>
         <div class="mt-5 flex flex-wrap items-center gap-3 text-sm text-slate-600">
           <span class="rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 font-medium text-emerald-800">
@@ -25,9 +25,9 @@
       </div>
 
       <form class="rounded-[1.75rem] border border-slate-200/80 bg-white/90 p-5" @submit.prevent="createGame">
-        <ol class="grid grid-cols-3 gap-2" aria-label="Game creation progress">
+        <ol class="grid grid-flow-col auto-cols-fr gap-2" aria-label="Game creation progress">
           <li
-            v-for="step in creationSteps"
+            v-for="(step, index) in creationSteps"
             :key="step.number"
             class="rounded-2xl border px-3 py-3 text-center"
             :class="step.number === currentStep
@@ -37,7 +37,7 @@
                 : 'border-slate-200 bg-slate-50 text-slate-500'"
             :aria-current="step.number === currentStep ? 'step' : undefined"
           >
-            <span class="block text-xs font-bold uppercase tracking-[0.14em]">Step {{ step.number }}</span>
+            <span class="block text-xs font-bold uppercase tracking-[0.14em]">Step {{ index + 1 }}</span>
             <span class="mt-1 block text-xs sm:text-sm">{{ step.label }}</span>
           </li>
         </ol>
@@ -47,6 +47,18 @@
             <h2 class="font-display text-2xl text-ink">Set up the game</h2>
             <p class="mt-1 text-sm text-slate-600">Choose the room size and how many turns each team will play.</p>
           </div>
+
+          <label class="block space-y-2">
+            <span class="text-sm font-medium text-slate-700">Game type</span>
+            <select v-model="gameType" required class="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm text-ink focus:ring-4 focus:ring-blue-100">
+              <option disabled value="">Select a game type</option>
+              <option value="MUSIC_TRIVIA">Music Trivia</option>
+              <option value="WORLD_TRIVIA">World Trivia</option>
+            </select>
+          </label>
+          <p v-if="gameType === 'WORLD_TRIVIA'" class="text-sm text-slate-600">Everyone answers the same flag in 10 seconds. Each correct answer adds up to 1,000 points to the team.</p>
+
+          <WorldFlagPreview v-if="gameType === 'WORLD_TRIVIA'" />
 
           <label class="block space-y-2">
             <span class="text-sm font-medium text-slate-700">Game name</span>
@@ -72,7 +84,7 @@
             </label>
 
             <label class="block space-y-2">
-              <span class="text-sm font-medium text-slate-700">Rounds per team</span>
+              <span class="text-sm font-medium text-slate-700">{{ gameType === "WORLD_TRIVIA" ? "Questions" : "Rounds per team" }}</span>
               <input
                 v-model.number="createForm.roundsPerTeam"
                 class="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm text-ink outline-none focus:border-ink focus:ring-4 focus:ring-blue-100"
@@ -202,7 +214,7 @@
         <div v-else class="mt-6 space-y-5">
           <div>
             <h2 class="font-display text-2xl text-ink">Review and create</h2>
-            <p class="mt-1 text-sm text-slate-600">The game will use these catalog genres. Any new genres will be saved for future games too.</p>
+            <p class="mt-1 text-sm text-slate-600">{{ isMusic ? "Music Trivia · New genres will be saved to your catalog." : "World Trivia · 10 seconds per flag" }}</p>
           </div>
 
           <dl class="grid gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-3">
@@ -215,12 +227,12 @@
               <dd class="mt-1 font-bold text-ink">{{ createForm.numberOfTeams }}</dd>
             </div>
             <div>
-              <dt class="text-xs uppercase tracking-[0.16em] text-slate-500">Rounds per team</dt>
+              <dt class="text-xs uppercase tracking-[0.16em] text-slate-500">{{ gameType === "WORLD_TRIVIA" ? "Questions" : "Rounds per team" }}</dt>
               <dd class="mt-1 font-bold text-ink">{{ createForm.roundsPerTeam }}</dd>
             </div>
           </dl>
 
-          <div class="space-y-2">
+          <div v-if="isMusic" class="space-y-2">
             <p class="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">Genres</p>
             <div
               v-for="genre in reviewGenres"
@@ -261,11 +273,12 @@
           </button>
           <button
             v-if="currentStep < 3"
-            class="min-h-11 rounded-2xl bg-ink px-5 py-3 text-sm font-bold uppercase tracking-[0.18em] text-white hover:bg-slate-800 focus:outline-none focus:ring-4 focus:ring-blue-200 sm:ml-auto"
+            :disabled="!gameType"
+            class="min-h-11 rounded-2xl bg-ink px-5 py-3 text-sm font-bold uppercase tracking-[0.18em] text-white hover:bg-slate-800 focus:outline-none focus:ring-4 focus:ring-blue-200 sm:ml-auto disabled:cursor-not-allowed disabled:opacity-50"
             type="button"
             @click="nextStep"
           >
-            {{ currentStep === 1 ? "Continue to Genres" : "Review Game" }}
+            {{ !gameType ? "Continue" : currentStep === 1 && isMusic ? "Continue to Genres" : "Review Game" }}
           </button>
           <button
             v-else
@@ -273,7 +286,7 @@
             class="min-h-11 rounded-2xl bg-ink px-5 py-3 text-sm font-bold uppercase tracking-[0.18em] text-white hover:bg-slate-800 focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:bg-slate-400 sm:ml-auto"
             type="submit"
           >
-            {{ creating ? "Creating Game..." : "Create Game and Genres" }}
+            {{ creating ? "Creating Game..." : "Create Game" }}
           </button>
         </div>
       </form>
@@ -337,7 +350,7 @@
 </template>
 
 <script setup lang="ts">
-import type { HostGame, HostGenre } from "~/types/game";
+import type { GameType, HostGame, HostGenre } from "~/types/game";
 
 interface GenreDraft {
   key: number;
@@ -353,11 +366,13 @@ const { apiFetch, getErrorMessage } = useApi();
 const { getCsrfToken } = useCsrfToken();
 const { user, signOut } = useHostAuth();
 
-const creationSteps = [
+const gameType = ref<GameType | "">("");
+const isMusic = computed(() => gameType.value === "MUSIC_TRIVIA");
+const creationSteps = computed(() => [
   { number: 1, label: "Game" },
-  { number: 2, label: "Genres" },
+  ...(isMusic.value ? [{ number: 2, label: "Genres" }] : []),
   { number: 3, label: "Review" },
-] as const;
+]);
 const genreColors = ["#6366F1", "#F59E0B", "#10B981", "#EC4899", "#3B82F6", "#8B5CF6"];
 let nextGenreKey = 1;
 
@@ -377,6 +392,9 @@ const createForm = reactive({
   name: "Track Decode",
   numberOfTeams: 2,
   roundsPerTeam: 1,
+});
+watch(gameType, type => {
+  createForm.roundsPerTeam = type === "WORLD_TRIVIA" ? 20 : 1;
 });
 const currentStep = ref(1);
 const genreDrafts = ref<GenreDraft[]>([]);
@@ -510,6 +528,11 @@ function removeGenre(index: number) {
 }
 
 function validateGameDetails(): boolean {
+  if (!gameType.value) {
+    createError.value = "Select a game type.";
+    return false;
+  }
+
   if (!createForm.name.trim()) {
     createError.value = "Enter a name for the game.";
     return false;
@@ -525,7 +548,7 @@ function validateGameDetails(): boolean {
   }
 
   if (!Number.isInteger(createForm.roundsPerTeam) || createForm.roundsPerTeam < 1) {
-    createError.value = "Rounds per team must be at least 1.";
+    createError.value = isMusic.value ? "Rounds per team must be at least 1." : "Choose at least one question.";
     return false;
   }
 
@@ -599,15 +622,16 @@ function nextStep() {
     return;
   }
 
-  currentStep.value = Math.min(3, currentStep.value + 1);
+  currentStep.value = isMusic.value ? Math.min(3, currentStep.value + 1) : 3;
 }
 
 function previousStep() {
   createError.value = "";
-  currentStep.value = Math.max(1, currentStep.value - 1);
+  currentStep.value = isMusic.value ? Math.max(1, currentStep.value - 1) : 1;
 }
 
 function resetCreateFlow() {
+  gameType.value = "";
   createForm.name = "Track Decode";
   createForm.numberOfTeams = 2;
   createForm.roundsPerTeam = 1;
@@ -624,7 +648,7 @@ async function createGame() {
     return;
   }
 
-  if (!validateGameDetails() || !validateGenres()) {
+  if (!validateGameDetails() || (isMusic.value && !validateGenres())) {
     return;
   }
 
@@ -640,8 +664,9 @@ async function createGame() {
         name: createForm.name.trim(),
         number_of_teams: createForm.numberOfTeams,
         rounds_per_team: createForm.roundsPerTeam,
-        genre_ids: selectedGenreIds.value,
-        new_genres: genreDrafts.value.map((genre) => ({
+        game_type: gameType.value,
+        genre_ids: isMusic.value ? selectedGenreIds.value : [],
+        new_genres: (isMusic.value ? genreDrafts.value : []).map((genre) => ({
           name: genre.name.trim(),
           color: genre.color,
           spotify_playlist_id: genre.spotifyPlaylist.trim(),

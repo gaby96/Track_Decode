@@ -2,10 +2,10 @@
   <article class="motion-card rounded-[1.75rem] border border-slate-200/80 bg-white/90 p-5 shadow-pulse">
     <div class="flex flex-wrap items-start justify-between gap-4">
       <div>
-        <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Game Room</p>
+        <p class="text-xs uppercase tracking-[0.18em] text-slate-500">{{ game.game_type === "WORLD_TRIVIA" ? "World Trivia" : "Music Trivia" }}</p>
         <h3 class="mt-2 text-2xl font-bold text-ink">{{ game.name }}</h3>
         <p class="mt-2 text-sm text-slate-600">
-          {{ game.number_of_teams }} teams · {{ game.rounds_per_team }} round{{ game.rounds_per_team === 1 ? "" : "s" }} per team · host {{ game.host_username }}
+          {{ game.number_of_teams }} teams · {{ game.rounds_per_team }} {{ isWorld ? "question" : "round" }}{{ game.rounds_per_team === 1 ? "" : "s" }}{{ isWorld ? "" : " per team" }} · host {{ game.host_username }}
         </p>
       </div>
       <StatusBadge :status="game.status" />
@@ -47,7 +47,7 @@
           <div class="mt-4 rounded-[1.25rem] border border-slate-200 bg-white/85 p-4">
             <div class="flex flex-wrap items-end gap-3">
               <label class="min-w-0 flex-1 space-y-2">
-                <span class="text-xs uppercase tracking-[0.18em] text-slate-500">Rounds Per Team</span>
+                <span class="text-xs uppercase tracking-[0.18em] text-slate-500">{{ isWorld ? "Questions" : "Rounds Per Team" }}</span>
                 <input
                   v-model.number="roundsPerTeamInput"
                   :min="minimumRoundsPerTeam"
@@ -61,7 +61,7 @@
                 type="button"
                 @click="saveRoundsPerTeam"
               >
-                {{ savingRoundsPerTeam ? "Saving..." : "Save Rounds" }}
+                {{ savingRoundsPerTeam ? "Saving..." : isWorld ? "Save Questions" : "Save Rounds" }}
               </button>
             </div>
             <p class="mt-2 text-xs text-slate-500">
@@ -91,6 +91,7 @@
               {{ assigningTeams ? "Assigning..." : "Assign Teams" }}
             </button>
             <button
+              v-if="!isWorld || effectiveGameStatus === 'VOTING_OPEN'"
               :disabled="openingVoting || !canOpenVoting"
               class="rounded-2xl bg-amber-500 px-4 py-3 text-sm font-bold uppercase tracking-[0.18em] text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-amber-300"
               type="button"
@@ -99,6 +100,7 @@
               {{ openingVoting ? "Opening..." : "Open Voting" }}
             </button>
             <button
+              v-if="!isWorld || effectiveGameStatus === 'VOTING_OPEN'"
               :disabled="closingVoting || !canCloseVoting"
               class="rounded-2xl border border-amber-300 bg-white px-4 py-3 text-sm font-bold uppercase tracking-[0.18em] text-amber-700 hover:border-amber-400 disabled:cursor-not-allowed disabled:border-amber-100 disabled:bg-amber-50 disabled:text-amber-300"
               type="button"
@@ -115,14 +117,16 @@
               {{ startingGame ? "Starting..." : "Start Game" }}
             </button>
             <button
+              v-if="!isWorld || worldOverdue"
               :disabled="startingNextRound || !canStartNextRound"
               class="rounded-2xl bg-sky-600 px-4 py-3 text-sm font-bold uppercase tracking-[0.18em] text-white hover:bg-sky-700 disabled:cursor-not-allowed disabled:bg-sky-300"
               type="button"
               @click="startNextRound"
             >
-              {{ startingNextRound ? "Starting..." : "Start Next Round" }}
+              {{ startingNextRound ? "Starting..." : isWorld ? "Resume Flags" : "Start Next Round" }}
             </button>
             <button
+              v-if="!isWorld || worldOverdue || effectiveCurrentRound < effectiveRoundsPerTeam"
               :disabled="finishingGame || !canFinishGame"
               class="rounded-2xl bg-amber-500 px-4 py-3 text-sm font-bold uppercase tracking-[0.18em] text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-amber-300"
               type="button"
@@ -139,6 +143,27 @@
               {{ restartingGame ? "Restarting..." : "Restart Game" }}
             </button>
           </div>
+
+          <WorldRound v-if="currentState?.world && effectiveGameStatus === 'IN_PROGRESS'"
+            :key="currentState.world.id" :question="currentState.world" :standings="currentState.standings"
+            :total="effectiveRoundsPerTeam" class="mt-4" @refresh="loadGameState" />
+          <GameArena v-if="currentTurn && currentState" :turn="currentTurn" :standings="currentState.standings" />
+
+          <section v-if="currentTurn" class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-sm font-bold text-ink">Spotify playback · {{ deviceName || "No device selected" }}</p>
+              <button type="button" class="text-sm font-bold text-emerald-700 disabled:opacity-50"
+                :disabled="deviceBusy" @click="loadDevices">
+                {{ deviceBusy ? "Please wait…" : "Find devices" }}
+              </button>
+            </div>
+            <p v-if="deviceHint" role="status" class="mt-2 text-sm text-slate-600">{{ deviceHint }}</p>
+            <button v-for="device in devices" :key="device.id" type="button"
+              class="mt-2 block w-full rounded-xl border border-slate-300 p-3 text-left text-sm font-bold hover:bg-emerald-50 disabled:opacity-50"
+              :disabled="deviceBusy || device.is_restricted" @click="selectDevice(device.id)">
+              {{ device.is_restricted ? "Unavailable" : "Use" }} · {{ device.name }}
+            </button>
+          </section>
 
           <div
             v-if="currentTurn"
@@ -162,7 +187,7 @@
                 {{ preparingTrack ? "Preparing..." : "Prepare Track" }}
               </button>
               <button
-                :disabled="startingPlayback || !canStartPlayback"
+                :disabled="startingPlayback || deviceBusy || !deviceName || !canStartPlayback"
                 class="rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-bold uppercase tracking-[0.18em] text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-emerald-300"
                 type="button"
                 @click="startPlayback"
@@ -452,6 +477,7 @@ const roundsPerTeamInput = ref(props.game.rounds_per_team);
 const joinUrl = computed(
   () => `${config.public.appOrigin}/join/${props.game.join_token}`,
 );
+const isWorld = computed(() => props.game.game_type === "WORLD_TRIVIA");
 const currentTurn = computed(() => currentState.value?.current_turn || null);
 const effectiveRegistrationOpen = computed(
   () => currentState.value?.game.registration_open ?? props.game.registration_open,
@@ -515,11 +541,16 @@ const canAdvanceTurn = computed(() => (
   && currentTurn.value?.status === "COMPLETED"
 ));
 const canStartGame = computed(() => (
-  effectiveGameStatus.value === "VOTING_CLOSED"
+  (effectiveGameStatus.value === "VOTING_CLOSED"
+    || (isWorld.value && effectiveGameStatus.value === "TEAMS_ASSIGNED"))
   && !currentTurn.value
 ));
+const worldOverdue = computed(() => {
+  const question = currentState.value?.world;
+  return question?.revealed && Date.parse(question.server_time) > Date.parse(question.advance_at) + 3000;
+});
 const canStartNextRound = computed(() => (
-  isRoundCompleted.value
+  (isWorld.value ? effectiveGameStatus.value === "IN_PROGRESS" && currentState.value?.world?.revealed : isRoundCompleted.value)
   && effectiveCurrentRound.value < effectiveRoundsPerTeam.value
 ));
 const canSaveRoundsPerTeam = computed(() => (
@@ -528,6 +559,7 @@ const canSaveRoundsPerTeam = computed(() => (
   && roundsPerTeamInput.value !== effectiveRoundsPerTeam.value
 ));
 const canFinishGame = computed(() => (
+  (!isWorld.value || currentState.value?.world?.revealed) &&
   (effectiveGameStatus.value === "IN_PROGRESS"
     || effectiveGameStatus.value === "PAUSED")
   && currentTurn.value?.status !== "PLAYING"
@@ -566,6 +598,15 @@ const hostActionHint = computed(() => {
     return "Registration is closed. Assign teams now to randomize players into balanced groups.";
   }
 
+  if (isWorld.value && canStartGame.value) {
+    return "Teams are ready. Start the game to show everyone the same flag.";
+  }
+  if (isWorld.value && effectiveGameStatus.value === "IN_PROGRESS") {
+    if (worldOverdue.value) {
+      return canStartNextRound.value ? "Automatic advance is delayed. Resume flags to continue." : "Show final results when ready.";
+    }
+    return "Each flag lasts ten seconds. The next flag or final results appear after a five-second reveal.";
+  }
   if (canOpenVoting.value) {
     return "Teams are already assigned. The next step is opening leader voting.";
   }
@@ -805,6 +846,53 @@ async function closeVoting() {
   }
 }
 
+type SpotifyDevice = { id: string; name: string; is_restricted: boolean };
+const devices = ref<SpotifyDevice[]>([]);
+const deviceBusy = ref(false);
+const deviceHint = ref("");
+const deviceName = ref(props.game.spotify_device_name);
+watch(() => props.game.spotify_device_name, name => { deviceName.value = name; });
+
+async function loadDevices() {
+  deviceBusy.value = true;
+  deviceHint.value = "";
+  devices.value = [];
+  actionError.value = "";
+  try {
+    const result = await apiFetch<{ devices: SpotifyDevice[] }>("/spotify/devices/");
+    devices.value = result.devices;
+    if (!result.devices.some(device => !device.is_restricted)) {
+      deviceHint.value = "Open Spotify on the device you want to use, then tap Find devices again.";
+    }
+  } catch (error) {
+    deviceHint.value = getErrorMessage(error, "Could not load Spotify devices.");
+  } finally {
+    deviceBusy.value = false;
+  }
+}
+
+async function selectDevice(id: string) {
+  deviceBusy.value = true;
+  deviceHint.value = "";
+  try {
+    const result = await apiFetch<{ device: { name: string } }>(
+      `/games/${props.game.id}/spotify/device/`,
+      {
+        method: "POST",
+        headers: { "X-CSRFToken": await getCsrfToken() },
+        body: { device_id: id },
+      },
+    );
+    deviceName.value = result.device.name;
+    devices.value = [];
+    emit("refreshRequested");
+  } catch (error) {
+    deviceHint.value = getErrorMessage(error, "Could not select Spotify device.");
+  } finally {
+    deviceBusy.value = false;
+  }
+}
+
 async function prepareTrack() {
   if (!canPrepareTrack.value || !currentTurn.value) {
     return;
@@ -863,7 +951,7 @@ async function startGame() {
       },
     });
 
-    actionMessage.value = `Game started. ${response.active_turn.team_name} is up first.`;
+    actionMessage.value = isWorld.value ? "World Trivia started." : `Game started. ${response.active_turn.team_name} is up first.`;
     await loadGameState();
     emit("refreshRequested");
   } catch (error) {
@@ -907,7 +995,7 @@ async function startPlayback() {
     );
 
     setCurrentTurnStatus(response.turn.status);
-    actionMessage.value = `${isReplay ? "Clip replaying" : "Playback started"} on ${props.game.spotify_device_name || "the selected Spotify device"}.`;
+    actionMessage.value = `${isReplay ? "Clip replaying" : "Playback started"} on ${deviceName.value || "the selected Spotify device"}.`;
     await loadGameState();
   } catch (error) {
     await loadGameState();

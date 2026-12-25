@@ -4,7 +4,7 @@ import uuid
 from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
-
+from game_types.models import GameType
 
 JOIN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 JOIN_CODE_LENGTH = 6
@@ -21,6 +21,12 @@ def generate_join_code() -> str:
 
 
 class Game(models.Model):
+    game_type = models.ForeignKey(
+        GameType,
+        on_delete=models.PROTECT,
+        related_name="games"
+    )
+
     class Status(models.TextChoices):
         LOBBY_OPEN = "LOBBY_OPEN", "Lobby open"
         LOBBY_CLOSED = "LOBBY_CLOSED", "Lobby closed"

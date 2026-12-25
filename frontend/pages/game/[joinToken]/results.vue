@@ -10,7 +10,7 @@
             The podium is locked.
           </h1>
           <p class="mt-4 max-w-2xl text-sm leading-7 text-slate-100/85 sm:text-base sm:leading-8">
-            Every team has completed its final turn. These are the official
+            These are the official
             standings for {{ state?.game.name || "this game" }}.
           </p>
         </div>
@@ -62,6 +62,7 @@
 
     <template v-else-if="state">
       <WinnersShowcase
+        :world="!!state.world"
         :finished-at="state.game.finished_at"
         :standings="state.standings"
         :winners="winningTeams"
@@ -85,6 +86,7 @@
           </div>
         </template>
       </WinnersShowcase>
+      <WorldResults v-if="state.world?.players" :question="state.world" />
     </template>
   </div>
 </template>
