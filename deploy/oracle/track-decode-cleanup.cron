@@ -1,0 +1,2 @@
+# Oracle host clock is UTC. Run every Sunday at 02:00.
+0 2 * * 0 ubuntu (cd /opt/track-decode/deploy/oracle && /usr/bin/flock -n /home/ubuntu/.track-decode-cleanup.lock /usr/bin/docker compose exec -T backend python manage.py cleanup_expired_players) >> /home/ubuntu/track-decode-cleanup.log 2>&1

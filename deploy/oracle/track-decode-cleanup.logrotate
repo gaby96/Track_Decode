@@ -1,0 +1,9 @@
+/home/ubuntu/track-decode-cleanup.log {
+    su ubuntu ubuntu
+    monthly
+    rotate 12
+    compress
+    missingok
+    notifempty
+    create 0600 ubuntu ubuntu
+}

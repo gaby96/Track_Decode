@@ -24,4 +24,4 @@ To organize imports in all tracked backend Python files, run `.venv/bin/pre-comm
 
 ## Oracle deployment
 
-Follow the [Oracle deployment guide](deploy/oracle/README.md) to run the app on a single VM with Docker Compose.
+The [Oracle deployment files](deploy/oracle/) configure the app for a single VM with Docker Compose.
