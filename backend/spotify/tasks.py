@@ -2,11 +2,12 @@ import logging
 
 import httpx
 from celery import shared_task
-from django.contrib.sessions.backends.db import SessionStore
+from django.db import transaction
 from django.utils import timezone
 from gameplay.models import GameTurn
 from games.realtime import broadcast_game_event
 
+from .models import SpotifyPlaybackJob
 from .services import (
     SpotifyNotConnectedError,
     SpotifyServiceError,
@@ -18,40 +19,45 @@ logger = logging.getLogger(__name__)
 
 @shared_task(ignore_result=True)
 def stop_spotify_playback(
-    turn_id: str,
-    session_key: str,
+    playback_job_id: str,
 ) -> None:
-    turn = (
-        GameTurn.objects.select_related(
+    job = (
+        SpotifyPlaybackJob.objects.select_related(
+            "host",
             "game",
-            "team",
-            "genre",
+            "turn",
+            "turn__game",
+            "turn__team",
+            "turn__genre",
         )
-        .filter(pk=turn_id)
+        .filter(pk=playback_job_id)
         .first()
     )
 
-    if turn is None:
+    if job is None or job.status != SpotifyPlaybackJob.Status.PENDING:
         return
 
+    turn = job.turn
+    if turn.game_id != job.game_id:
+        return
+    if turn.game.host_id != job.host_id:
+        return
     if turn.status != GameTurn.Status.PLAYING:
         return
+    if turn.playback_started_at != job.playback_started_at:
+        return
 
-    game = turn.game
+    game = job.game
     device_id = game.spotify_device_id.strip()
 
     if not device_id:
         return
 
-    session = SessionStore(
-        session_key=session_key,
-    )
-
     try:
-        access_token = get_valid_access_token(session)
-
-        if session.modified:
-            session.save()
+        access_token = get_valid_access_token(
+            None,
+            user_id=job.host_id,
+        )
 
         spotify_response = httpx.put(
             "https://api.spotify.com/v1/me/player/pause",
@@ -72,19 +78,27 @@ def stop_spotify_playback(
     ):
         logger.exception(
             "Spotify playback could not be stopped for turn %s.",
-            turn_id,
+            turn.pk,
         )
         return
 
     playback_stopped_at = timezone.now()
 
-    updated_count = GameTurn.objects.filter(
-        pk=turn.pk,
-        status=GameTurn.Status.PLAYING,
-    ).update(
-        status=GameTurn.Status.AWAITING_ANSWER,
-        playback_stopped_at=playback_stopped_at,
-    )
+    with transaction.atomic():
+        updated_count = GameTurn.objects.filter(
+            pk=turn.pk,
+            game_id=job.game_id,
+            status=GameTurn.Status.PLAYING,
+            playback_started_at=job.playback_started_at,
+        ).update(
+            status=GameTurn.Status.AWAITING_ANSWER,
+            playback_stopped_at=playback_stopped_at,
+        )
+        if updated_count:
+            SpotifyPlaybackJob.objects.filter(
+                pk=job.pk,
+                status=SpotifyPlaybackJob.Status.PENDING,
+            ).update(status=SpotifyPlaybackJob.Status.STOPPED)
 
     # Another request may have stopped the turn first.
     if updated_count == 0:

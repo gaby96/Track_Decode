@@ -10,7 +10,6 @@ from channels.routing import URLRouter
 from channels.testing import WebsocketCommunicator
 from django.contrib import admin
 from django.contrib.auth import get_user_model
-from django.contrib.sessions.backends.db import SessionStore
 from django.test import (
     Client,
     RequestFactory,
@@ -23,6 +22,7 @@ from gameplay.models import GameTurn, ScoreEvent
 from lobby.models import Player, Team
 from lobby.player_sessions import PLAYER_SESSIONS_KEY
 from music.models import Genre, Track
+from spotify.models import SpotifyCredential
 
 from .admin import GameAdmin
 from .models import JOIN_CODE_LENGTH, Game
@@ -809,7 +809,7 @@ class GameRealtimeTests(TransactionTestCase):
 
         self.assertEqual(accepted_response.status_code, 200)
 
-    def test_prepare_track_uses_spotify_tokens_from_other_active_host_session(
+    def test_prepare_track_uses_host_scoped_spotify_credential(
         self,
     ) -> None:
         self.client.force_login(self.host)
@@ -832,17 +832,12 @@ class GameRealtimeTests(TransactionTestCase):
             ]
         )
 
-        fallback_session = SessionStore()
-        fallback_session["_auth_user_id"] = str(self.host.pk)
-        fallback_session["_auth_user_backend"] = (
-            "django.contrib.auth.backends.ModelBackend"
+        SpotifyCredential.objects.create(
+            host=self.host,
+            access_token="spotify-access-token",
+            refresh_token="",
+            expires_at=int(time.time()) + 3600,
         )
-        fallback_session["_auth_user_hash"] = self.host.get_session_auth_hash()
-        fallback_session["spotify_tokens"] = {
-            "access_token": "spotify-access-token",
-            "expires_at": int(time.time()) + 3600,
-        }
-        fallback_session.save()
 
         self.assertNotIn("spotify_tokens", self.client.session)
 
@@ -907,7 +902,11 @@ class GameRealtimeTests(TransactionTestCase):
             response.json()["track"]["title"],
             "Fallback Song",
         )
-        self.assertIn("spotify_tokens", self.client.session)
+        credential = SpotifyCredential.objects.get(host=self.host)
+        self.assertEqual(
+            credential.access_token,
+            "spotify-access-token",
+        )
 
     def test_open_voting_auto_assigns_single_player_team_leaders(self) -> None:
         flow_game = Game.objects.create(
@@ -1608,6 +1607,9 @@ class GameRealtimeTests(TransactionTestCase):
             )
             self.assertEqual(start_playback.status_code, 200)
             apply_async.assert_called_once()
+            queued_args = apply_async.call_args.kwargs["args"]
+            self.assertEqual(len(queued_args), 1)
+            uuid.UUID(queued_args[0])
             self.assertEqual(
                 start_playback.json()["clip_duration_seconds"],
                 PLAYBACK_CLIP_DURATION_SECONDS,

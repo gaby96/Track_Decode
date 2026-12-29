@@ -18,6 +18,7 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from spotify.models import SpotifyPlaybackJob
 from spotify.services import (
     SpotifyNotConnectedError,
     SpotifyServiceError,
@@ -90,21 +91,6 @@ class StartTrackPlaybackView(APIView):
             SessionBase,
             request.session,
         )
-
-        # The Celery worker needs this key to retrieve the host's
-        # Spotify tokens from Django's database-backed session.
-        if session.session_key is None:
-            session.save()
-
-        session_key = session.session_key
-
-        if session_key is None:
-            return Response(
-                {
-                    "detail": "The host session could not be saved.",
-                },
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
 
         try:
             access_token = get_valid_access_token(session, user_id=request.user.pk)
@@ -379,6 +365,18 @@ class StartTrackPlaybackView(APIView):
                 },
             }
 
+            SpotifyPlaybackJob.objects.filter(
+                turn=updated_turn,
+                status=SpotifyPlaybackJob.Status.PENDING,
+            ).update(status=SpotifyPlaybackJob.Status.CANCELLED)
+
+            playback_job = SpotifyPlaybackJob.objects.create(
+                host=request.user,
+                game=game,
+                turn=updated_turn,
+                playback_started_at=playback_started_at,
+            )
+
             pause_task = cast(
                 Task,
                 stop_spotify_playback,
@@ -389,8 +387,7 @@ class StartTrackPlaybackView(APIView):
             transaction.on_commit(
                 lambda: pause_task.apply_async(
                     args=(
-                        str(turn.pk),
-                        session_key,
+                        str(playback_job.pk),
                     ),
                     countdown=PLAYBACK_CLIP_DURATION_SECONDS,
                 )
@@ -574,6 +571,11 @@ class StopTrackPlaybackView(APIView):
                     {"detail": ("This turn is no longer playing.")},
                     status=status.HTTP_409_CONFLICT,
                 )
+
+            SpotifyPlaybackJob.objects.filter(
+                turn=turn,
+                status=SpotifyPlaybackJob.Status.PENDING,
+            ).update(status=SpotifyPlaybackJob.Status.CANCELLED)
 
             updated_turn = GameTurn.objects.select_related(
                 "team",

@@ -17,7 +17,7 @@ from lobby.player_views import (
     PlayerJoinView,
     PlayerSessionDetailView,
 )
-from lobby.team_views import AssignTeamsView
+from lobby.team_views import AssignTeamsView, ChangeTeamView
 from music.catalog_views import GenreCatalogListCreateView
 from music.genre_views import SelectRandomGenreView
 from music.track_views import PrepareRandomTrackView
@@ -80,6 +80,11 @@ urlpatterns = [
         "games/<uuid:game_id>/players/",
         HostPlayerListView.as_view(),
         name="host-player-list",
+    ),
+    path(
+        "games/<uuid:game_id>/players/<uuid:player_id>/team/",
+        ChangeTeamView.as_view(),
+        name="change-player-team",
     ),
     path(
         "games/<uuid:game_id>/close-registration/",

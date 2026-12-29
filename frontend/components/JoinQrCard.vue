@@ -8,7 +8,14 @@
           {{ game.number_of_teams }} teams · {{ game.rounds_per_team }} {{ isWorld ? "question" : "round" }}{{ game.rounds_per_team === 1 ? "" : "s" }}{{ isWorld ? "" : " per team" }} · host {{ game.host_username }}
         </p>
       </div>
-      <StatusBadge :status="game.status" />
+      <div class="flex flex-wrap items-center gap-3">
+        <StatusBadge :status="effectiveGameStatus" />
+        <NuxtLink :to="`/host/games/${game.id}/players`"
+          :aria-label="`View players for ${game.name}`"
+          class="rounded-xl bg-ink px-4 py-3 text-sm font-bold text-white hover:bg-slate-800">
+          View players
+        </NuxtLink>
+      </div>
     </div>
 
     <div class="mt-5 grid gap-5 lg:grid-cols-[220px_1fr]">

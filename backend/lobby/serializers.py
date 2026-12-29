@@ -46,3 +46,9 @@ class TeamSerializer(serializers.ModelSerializer):
 
 class LeaderVoteSubmitSerializer(serializers.Serializer):
     candidate_id = serializers.UUIDField()
+
+
+class ChangeTeamSerializer(serializers.Serializer):
+    source_team_id = serializers.IntegerField(min_value=1)
+    team_id = serializers.IntegerField(min_value=1)
+    swap_player_id = serializers.UUIDField(required=False)

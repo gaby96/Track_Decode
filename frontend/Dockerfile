@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim AS base
+FROM node:22.24.0-alpine AS base
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
@@ -11,6 +11,7 @@ WORKDIR /app
 FROM base AS deps
 
 COPY package.json pnpm-lock.yaml ./
+COPY patches ./patches
 RUN pnpm install --frozen-lockfile
 
 FROM deps AS build
@@ -24,7 +25,7 @@ FROM deps AS dev
 
 COPY . .
 
-FROM node:22-bookworm-slim AS runtime
+FROM node:22.24.0-bookworm-slim AS runtime
 
 WORKDIR /app
 

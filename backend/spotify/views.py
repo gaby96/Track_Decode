@@ -20,6 +20,7 @@ from spotify.services import (
     SpotifyNotConnectedError,
     SpotifyServiceError,
     get_valid_access_token,
+    store_spotify_tokens,
 )
 
 from .serializers import SpotifyDeviceSelectionSerializer
@@ -115,7 +116,7 @@ class SpotifyCallbackView(APIView):
 
         token_data = token_response.json()
 
-        request.session["spotify_tokens"] = {
+        spotify_tokens = {
             "access_token": token_data["access_token"],
             "refresh_token": token_data.get("refresh_token"),
             "expires_at": (
@@ -123,6 +124,8 @@ class SpotifyCallbackView(APIView):
             ),
         }
 
+        store_spotify_tokens(request.user, spotify_tokens)
+        request.session["spotify_tokens"] = spotify_tokens
         request.session.modified = True
 
         return_to = request.session.pop(

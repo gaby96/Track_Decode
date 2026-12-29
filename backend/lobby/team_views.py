@@ -1,18 +1,22 @@
 import secrets
 from functools import partial
+from typing import TypedDict, cast
 from uuid import UUID
 
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from games.models import Game
 from games.realtime import broadcast_game_event
 from rest_framework import status
+from rest_framework.exceptions import APIException
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from lobby.models import Player, Team
+from lobby.serializers import ChangeTeamSerializer
 
 
 class AssignTeamsView(APIView):
@@ -158,3 +162,64 @@ class AssignTeamsView(APIView):
         )
 
 
+
+
+class TeamConflict(APIException):
+    status_code = status.HTTP_409_CONFLICT
+
+
+class TeamChangeData(TypedDict):
+    source_team_id: UUID
+    team_id: UUID
+    swap_player_id: UUID | None
+
+class ChangeTeamView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    @transaction.atomic
+    def patch(self, request: Request, game_id: UUID, player_id: UUID):
+        serializer = ChangeTeamSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = cast(TeamChangeData, serializer.validated_data)
+        source = data["source_team_id"]
+        target = data["team_id"]
+        swap_id = data.get("swap_player_id")
+
+        # Write first to serialize edits even on SQLite, which ignores FOR UPDATE.
+        owned = Game.objects.filter(pk=game_id, host=request.user)
+        if not owned.filter(
+            registration_open=False, status=Game.Status.TEAMS_ASSIGNED
+        ).update(updated_at=timezone.now()):
+            get_object_or_404(owned)
+            raise TeamConflict("Teams can only change before voting or gameplay starts.")
+
+        game = owned.get()
+        teams = list(Team.objects.select_for_update().filter(
+            game=game, pk__in=[source, target]
+        ))
+        if len(teams) != 2:
+            raise TeamConflict("Choose a different team in this game.")
+
+        players = Player.objects.filter(game=game)
+        player = get_object_or_404(players.select_for_update(), pk=player_id)
+        if player.team_id != source:
+            raise TeamConflict("This player's team changed. Reopen the dialog.")
+        if swap_id:
+            partner = get_object_or_404(players.select_for_update(), pk=swap_id)
+            if partner.team_id != target:
+                raise TeamConflict("The swap player's team changed. Choose again.")
+            players.filter(pk=swap_id).update(team_id=source)
+        elif not players.filter(team_id=source).exclude(pk=player_id).exists():
+            raise TeamConflict("A team cannot be empty. Swap players instead.")
+
+        players.filter(pk=player_id).update(team_id=target)
+        for team in teams:
+            members = list(players.filter(team=team).values_list("pk", flat=True)[:2])
+            Team.objects.filter(pk=team.pk).update(
+                leader_id=members[0] if len(members) == 1 else None
+            )
+
+        transaction.on_commit(
+            partial(broadcast_game_event, game.join_token, "teams.changed", {})
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
