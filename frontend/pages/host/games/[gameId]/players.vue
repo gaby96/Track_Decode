@@ -40,27 +40,34 @@
           </div>
           <p v-if="notice" role="status" class="mb-3 text-sm text-green-800">{{ notice }}</p>
           <p v-if="!editable" class="mb-3 text-sm text-slate-600">
-            Teams can be changed after assignment and before voting or gameplay starts.
+            <template v-if="removable">You can remove players now. To change teams, close registration and assign teams on the host dashboard.</template>
+            <template v-else>Roster locked. Players can only be moved or removed before voting or gameplay starts.</template>
           </p>
           <table v-if="visible.length" class="w-full table-fixed text-left text-sm">
             <thead class="text-xs uppercase tracking-wider text-slate-500">
-              <tr><th class="w-1/3 py-3">Player</th><th>Team</th><th class="w-1/4 text-right">Joined</th>
-                <th v-if="editable" class="text-right">Action</th></tr>
+              <tr><th class="w-1/3 py-3">Player</th><th>Team</th><th class="hidden text-right sm:table-cell">Joined</th>
+                <th class="w-1/3 text-right">Actions</th></tr>
             </thead>
             <tbody class="divide-y divide-slate-100 border-t border-slate-200">
               <tr v-for="player in visible" :key="player.id">
                 <th scope="row" class="break-words py-4 pr-3 font-bold text-ink">{{ player.display_name }}</th>
                 <td class="break-words pr-1 text-slate-600">{{ player.team_name || "Unassigned" }}</td>
-                <td class="text-right tabular-nums text-slate-600">
+                <td class="hidden sm:table-cell text-right tabular-nums text-slate-600">
                   <time :datetime="player.joined_at" :title="new Date(player.joined_at).toLocaleString()">
                     {{ clock.format(new Date(player.joined_at)) }}
                   </time>
                 </td>
-                <td v-if="editable" class="text-right">
-                  <button type="button" class="py-2 pl-1 font-bold text-indigo-700 hover:underline"
-                    :aria-label="`Change team for ${player.display_name}`" @click="editPlayer(player)">
-                    Change team
-                  </button>
+                <td class="text-right">
+                  <div class="flex flex-col items-end sm:flex-row sm:justify-end sm:gap-3">
+                    <button type="button" :disabled="!editable" class="disabled:text-slate-500 disabled:no-underline disabled:cursor-not-allowed py-2 pl-1 font-bold text-indigo-700 hover:underline"
+                      :aria-label="`Change team for ${player.display_name}`" @click="editPlayer(player)">
+                      Change team
+                    </button>
+                    <button type="button" :disabled="!removable" class="disabled:text-slate-500 disabled:no-underline disabled:cursor-not-allowed py-2 font-bold text-red-700 hover:underline"
+                      :aria-label="`Remove ${player.display_name} from game`" @click="editPlayer(player, true)">
+                      Remove
+                    </button>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -71,7 +78,20 @@
     </section>
     <dialog ref="dialog" aria-labelledby="team-title" class="m-auto w-96 max-w-[92vw] rounded-3xl p-6 text-ink shadow-xl backdrop:bg-slate-950/50"
       @cancel="saving && $event.preventDefault()" @close="selected = undefined">
-      <form v-if="selected" class="space-y-4" @submit.prevent="saveTeam">
+      <form v-if="selected && removing" class="space-y-4" @submit.prevent="removePlayer">
+        <h2 id="team-title" class="break-words text-xl font-bold">Remove {{ selected.display_name }}?</h2>
+        <p v-if="selected.team && sourceSize === 1">Move another player to {{ selected.team_name }} first. Each team needs at least one player.</p>
+        <p v-else>This removes the player from this game. They can rejoin while registration is open.</p>
+        <p v-if="editError" role="alert" class="text-sm text-red-700">{{ editError }}</p>
+        <div class="flex justify-end gap-3">
+          <button type="button" :disabled="saving" @click="dialog?.close()">Cancel</button>
+          <button type="submit" class="rounded-xl bg-red-700 px-4 py-3 font-bold text-white disabled:opacity-50"
+            :disabled="saving || !removable || (!!selected.team && sourceSize === 1)">
+            {{ saving ? 'Removing…' : 'Remove player' }}
+          </button>
+        </div>
+      </form>
+      <form v-else-if="selected" class="space-y-4" @submit.prevent="saveTeam">
         <h2 id="team-title" class="break-words text-xl font-bold">Change team for {{ selected.display_name }}</h2>
         <p>{{ selected.team_name }} · {{ sourceSize }} players</p>
         <label class="block font-semibold">Destination team
@@ -153,7 +173,33 @@ const destinations = computed(() => {
 });
 const target = computed(() => destinations.value.find(group => group.id === destination.value));
 
-async function editPlayer(player: PublicPlayer) {
+const removing = ref(false);
+const removable = computed(() => editable.value || game.value?.status === "LOBBY_OPEN" || game.value?.status === "LOBBY_CLOSED");
+
+async function removePlayer() {
+  const player = selected.value;
+  if (!player || saving.value || !removable.value || (player.team && sourceSize.value === 1)) return;
+  saving.value = true;
+  editError.value = "";
+  try {
+    await apiFetch(`/games/${gameId}/players/${player.id}/`, {
+      method: "DELETE",
+      query: { source_team_id: player.team || "" },
+      headers: { "X-CSRFToken": await getCsrfToken() },
+    });
+    players.value = players.value.filter(p => p.id !== player.id);
+    notice.value = `${player.display_name} removed.`;
+    dialog.value?.close();
+  } catch (error) {
+    editError.value = getErrorMessage(error, "Could not remove player.");
+  } finally {
+    saving.value = false;
+    await loadRoster();
+  }
+}
+
+async function editPlayer(player: PublicPlayer, remove = false) {
+  removing.value = remove;
   selected.value = player;
   destination.value = partner.value = notice.value = editError.value = "";
   await nextTick();
@@ -200,10 +246,10 @@ async function loadRoster() {
       }
     }
     players.value = await apiFetch<PublicPlayer[]>(`/games/${gameId}/players/`, options);
-    if (selected.value && !saving.value && (!editable.value ||
+    if (dialog.value?.open && selected.value && !saving.value && (!(removing.value ? removable.value : editable.value) ||
       !players.value.some(p => p.id === selected.value?.id && p.team === selected.value?.team))) {
       dialog.value?.close();
-      message.value = "Teams changed or editing closed. Check the updated roster.";
+      message.value = "The roster changed or editing closed. Check the updated roster.";
       return;
     }
     if (!teams.value.has(team.value)) team.value = "";

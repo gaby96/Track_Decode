@@ -11,9 +11,9 @@
       <div class="flex flex-wrap items-center gap-3">
         <StatusBadge :status="effectiveGameStatus" />
         <NuxtLink :to="`/host/games/${game.id}/players`"
-          :aria-label="`View players for ${game.name}`"
+          :aria-label="`Manage players for ${game.name}`"
           class="rounded-xl bg-ink px-4 py-3 text-sm font-bold text-white hover:bg-slate-800">
-          View players
+          Manage players
         </NuxtLink>
       </div>
     </div>

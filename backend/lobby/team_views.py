@@ -223,3 +223,37 @@ class ChangeTeamView(APIView):
             partial(broadcast_game_event, game.join_token, "teams.changed", {})
         )
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class RemovePlayerView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    @transaction.atomic
+    def delete(self, request: Request, game_id: UUID, player_id: UUID):
+        owned = Game.objects.filter(pk=game_id, host=request.user)
+        stages = (Game.Status.LOBBY_OPEN, Game.Status.LOBBY_CLOSED, Game.Status.TEAMS_ASSIGNED)
+        if not owned.filter(status__in=stages).update(updated_at=timezone.now()):
+            get_object_or_404(owned)
+            raise TeamConflict("Players can only be removed before voting or gameplay starts.")
+
+        game = owned.get()
+        players = Player.objects.filter(game=game)
+        player = get_object_or_404(players.select_for_update(), pk=player_id)
+        team_id = player.team_id
+        if request.query_params.get("source_team_id", "") != str(team_id or ""):
+            raise TeamConflict("This player's team changed. Check the roster and try again.")
+        if team_id:
+            remaining = list(players.filter(team_id=team_id).exclude(
+                pk=player_id
+            ).values_list("pk", flat=True)[:2])
+            if not remaining:
+                raise TeamConflict("Move another player to this team before removing its last member.")
+            Team.objects.filter(game=game, pk=team_id).update(
+                leader_id=remaining[0] if len(remaining) == 1 else None
+            )
+        player.delete()
+        transaction.on_commit(partial(
+            broadcast_game_event, game.join_token, "player.removed",
+            {"player_id": str(player_id), "player_count": players.count()},
+        ))
+        return Response(status=status.HTTP_204_NO_CONTENT)

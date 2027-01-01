@@ -96,3 +96,35 @@ class ReassignmentTests(TransactionTestCase):
             if stage != Game.Status.TEAMS_ASSIGNED:
                 Game.objects.filter(pk=self.game.pk).update(status=stage)
                 self.assertEqual(self.change(self.one, self.a, self.b), 409, stage)
+
+    def remove(self, player):
+        url = f"/api/games/{self.game.pk}/players/{player.pk}/"
+        return self.client.delete(url, query_params={"source_team_id": str(player.team_id or "")}).status_code
+
+    def test_removal_preserves_teams(self):
+        self.assertEqual(self.remove(self.three), 409)
+        self.assertEqual(self.remove(self.one), 204)
+        self.a.refresh_from_db()
+        self.assertEqual(self.a.leader, self.two)
+        self.assertEqual(self.a.players.get(), self.two)
+        self.assertEqual(self.remove(self.one), 404)
+
+    def test_remove_unassigned_guest(self):
+        for stage in (Game.Status.LOBBY_OPEN, Game.Status.LOBBY_CLOSED):
+            Game.objects.filter(pk=self.game.pk).update(status=stage)
+            guest = Player.objects.create(game=self.game, display_name="Guest")
+            self.assertEqual(self.remove(guest), 204)
+            self.assertFalse(Player.objects.filter(pk=guest.pk).exists())
+
+    def test_remove_checks_owner_stage_and_team(self):
+        self.client.force_login(get_user_model().objects.create_user(username="other"))
+        self.assertEqual(self.remove(self.one), 404)
+        self.client.force_login(self.host)
+        self.assertEqual(self.change(self.one, self.a, self.b), 204)
+        self.assertEqual(self.remove(self.one), 409)
+        self.one.refresh_from_db()
+        for stage in Game.Status.values:
+            if stage not in ("LOBBY_OPEN", "LOBBY_CLOSED", "TEAMS_ASSIGNED"):
+                Game.objects.filter(pk=self.game.pk).update(status=stage)
+                self.assertEqual(self.remove(self.one), 409)
+        self.assertTrue(Player.objects.filter(pk=self.one.pk).exists())
